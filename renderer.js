@@ -463,6 +463,25 @@ export class Renderer {
             this.ctx.arc(steamX, steamY, Math.max(1, steamSize), 0, Math.PI * 2);
             this.ctx.fill();
         }
+
+        // House name label
+        if (house.data?.ownerName) {
+            const name = house.data.ownerName;
+            this.ctx.font = 'bold 10px "M PLUS Rounded 1c", sans-serif';
+            const nameWidth = this.ctx.measureText(name).width;
+
+            // Background pill
+            this.ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            this.ctx.beginPath();
+            this.ctx.roundRect(centerX - nameWidth / 2 - 6, baseY + 8 * s, nameWidth + 12, 16, 8);
+            this.ctx.fill();
+
+            // Name text
+            this.ctx.fillStyle = '#5d4037';
+            this.ctx.textAlign = 'center';
+            this.ctx.fillText(name, centerX, baseY + 19 * s);
+            this.ctx.textAlign = 'left';
+        }
     }
 
     drawDumpling(entity, camera, equippedItems = null) {
@@ -620,7 +639,7 @@ export class Renderer {
 
     drawCoinsHUD(coins, rewardMessage = null) {
         const x = this.viewWidth - 120;
-        const y = 20;
+        const y = 70; // Below the menu toggle button
 
         // Background
         this.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';

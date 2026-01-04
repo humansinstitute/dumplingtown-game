@@ -932,19 +932,20 @@ export class Renderer {
             this.ctx.textAlign = 'left';
         }
 
-        // Building name header (positioned right to avoid player info overlap)
+        // Building name header (positioned right, below menu toggle)
         const nameText = building.data.ownerName;
         this.ctx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
         const nameWidth = this.ctx.measureText(nameText).width;
         const headerX = this.viewWidth - nameWidth - 50;
+        const headerY = 75; // Below menu toggle button
 
         this.ctx.fillStyle = 'rgba(255, 183, 197, 0.95)';
         this.ctx.beginPath();
-        this.ctx.roundRect(headerX, 15, nameWidth + 30, 28, 6);
+        this.ctx.roundRect(headerX, headerY, nameWidth + 30, 28, 6);
         this.ctx.fill();
 
         this.ctx.fillStyle = '#5d4037';
-        this.ctx.fillText(nameText, headerX + 15, 34);
+        this.ctx.fillText(nameText, headerX + 15, headerY + 19);
 
         // Description for empty rooms
         if (!isPlayerHome && building.interior?.description && npcs.length === 0) {

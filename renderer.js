@@ -118,6 +118,49 @@ export class Renderer {
                 }
                 break;
 
+            case 'soy_sauce':
+                // Dark brown soy sauce river
+                this.ctx.fillStyle = '#3d2314';
+                this.ctx.fillRect(x, y, size, size);
+
+                // Soy sauce shimmer/ripple effect
+                const soyShimmer = Math.sin(Date.now() / 400 + tileX * 0.5 + tileY) * 0.5 + 0.5;
+                if (soyShimmer > 0.6) {
+                    this.ctx.fillStyle = '#5c3a2a';
+                    this.ctx.fillRect(x + 3 * s, y + 2 * s, 5 * s, 2 * s);
+                }
+                // Darker current lines
+                if ((tileX + tileY) % 4 === 0) {
+                    this.ctx.fillStyle = '#2a1810';
+                    this.ctx.fillRect(x, y + 6 * s, size, 2 * s);
+                }
+                break;
+
+            case 'bridge':
+                // Draw soy sauce underneath first
+                this.ctx.fillStyle = '#3d2314';
+                this.ctx.fillRect(x, y, size, size);
+
+                // Wooden bridge planks
+                this.ctx.fillStyle = '#8b6914';
+                this.ctx.fillRect(x + 1 * s, y, size - 2 * s, size);
+
+                // Plank lines
+                this.ctx.strokeStyle = '#6b4f12';
+                this.ctx.lineWidth = 1;
+                for (let py = 0; py < 4; py++) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x + 1 * s, y + py * 4 * s);
+                    this.ctx.lineTo(x + size - 1 * s, y + py * 4 * s);
+                    this.ctx.stroke();
+                }
+
+                // Bridge railings on sides
+                this.ctx.fillStyle = '#a67c00';
+                this.ctx.fillRect(x, y, 2 * s, size);
+                this.ctx.fillRect(x + size - 2 * s, y, 2 * s, size);
+                break;
+
             case 'wall':
                 this.ctx.fillStyle = '#8b7355';
                 this.ctx.fillRect(x, y, size, size);
@@ -542,80 +585,201 @@ export class Renderer {
 
     drawInterior(building, playerPos, npcs, player, equippedItems = null, homeData = {}) {
         const isPlayerHome = building.buildingType === 'playerHome';
-
-        // Fill with interior floor color
-        this.ctx.fillStyle = isPlayerHome ? '#f8ece0' : '#f5e6d3';
-        this.ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
-
-        // Draw walls
-        this.ctx.fillStyle = isPlayerHome ? '#ffe4d6' : '#e8dcc8';
-        this.ctx.fillRect(0, 0, this.viewWidth, 60);
-
-        // Wall decorations based on building type
         const filling = building.fillingData;
 
-        // Wall pattern
-        this.ctx.strokeStyle = filling.accent;
+        // Room dimensions - cozy inset from viewport
+        const margin = 40;
+        const roomX = margin;
+        const roomY = margin + 20;
+        const roomW = this.viewWidth - margin * 2;
+        const roomH = this.viewHeight - margin * 2 - 40;
+
+        // Outer background (visible around room edges)
+        this.ctx.fillStyle = '#2a1810';
+        this.ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+        // Floor - tatami pattern
+        this.ctx.fillStyle = isPlayerHome ? '#d4c4a8' : '#c8b896';
+        this.ctx.fillRect(roomX, roomY, roomW, roomH);
+
+        // Tatami mat grid
+        this.ctx.strokeStyle = isPlayerHome ? '#b8a888' : '#a89870';
         this.ctx.lineWidth = 2;
-        for (let i = 0; i < this.viewWidth; i += 40) {
+        const tatamiW = roomW / 3;
+        const tatamiH = roomH / 2;
+        for (let i = 0; i <= 3; i++) {
             this.ctx.beginPath();
-            this.ctx.moveTo(i, 55);
-            this.ctx.lineTo(i + 20, 55);
+            this.ctx.moveTo(roomX + i * tatamiW, roomY);
+            this.ctx.lineTo(roomX + i * tatamiW, roomY + roomH);
+            this.ctx.stroke();
+        }
+        for (let i = 0; i <= 2; i++) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(roomX, roomY + i * tatamiH);
+            this.ctx.lineTo(roomX + roomW, roomY + i * tatamiH);
             this.ctx.stroke();
         }
 
-        // Window
+        // Walls - top wall (taller, with wood paneling)
+        const wallHeight = 80;
+        this.ctx.fillStyle = isPlayerHome ? '#f5e6d3' : '#ebe0cc';
+        this.ctx.fillRect(roomX, roomY, roomW, wallHeight);
+
+        // Wood trim at top of wall
+        this.ctx.fillStyle = '#8b6914';
+        this.ctx.fillRect(roomX, roomY, roomW, 8);
+
+        // Wall wainscoting pattern
+        this.ctx.strokeStyle = filling.accent;
+        this.ctx.lineWidth = 1;
+        for (let i = 0; i < roomW; i += 60) {
+            this.ctx.strokeRect(roomX + i + 5, roomY + 15, 50, wallHeight - 25);
+        }
+
+        // Left window with curtains
+        const winLeftX = roomX + 40;
+        const winY = roomY + 20;
+        const winW = 80;
+        const winH = 50;
+
+        // Window frame
         this.ctx.fillStyle = '#87ceeb';
-        this.ctx.fillRect(this.viewWidth / 2 - 30, 15, 60, 35);
-        this.ctx.strokeStyle = '#8b6914';
-        this.ctx.lineWidth = 3;
-        this.ctx.strokeRect(this.viewWidth / 2 - 30, 15, 60, 35);
-        // Window cross
+        this.ctx.fillRect(winLeftX, winY, winW, winH);
+        this.ctx.strokeStyle = '#5d4037';
+        this.ctx.lineWidth = 4;
+        this.ctx.strokeRect(winLeftX, winY, winW, winH);
+
+        // Window panes
+        this.ctx.lineWidth = 2;
         this.ctx.beginPath();
-        this.ctx.moveTo(this.viewWidth / 2, 15);
-        this.ctx.lineTo(this.viewWidth / 2, 50);
-        this.ctx.moveTo(this.viewWidth / 2 - 30, 32);
-        this.ctx.lineTo(this.viewWidth / 2 + 30, 32);
+        this.ctx.moveTo(winLeftX + winW / 2, winY);
+        this.ctx.lineTo(winLeftX + winW / 2, winY + winH);
+        this.ctx.moveTo(winLeftX, winY + winH / 2);
+        this.ctx.lineTo(winLeftX + winW, winY + winH / 2);
         this.ctx.stroke();
 
-        // Door at bottom
-        this.ctx.fillStyle = '#8b6914';
-        this.ctx.fillRect(this.viewWidth / 2 - 25, this.viewHeight - 50, 50, 50);
-        this.ctx.fillStyle = '#a67c00';
+        // Left curtain
+        this.ctx.fillStyle = filling.color;
         this.ctx.beginPath();
-        this.ctx.arc(this.viewWidth / 2 + 15, this.viewHeight - 25, 4, 0, Math.PI * 2);
+        this.ctx.moveTo(winLeftX - 10, winY - 5);
+        this.ctx.quadraticCurveTo(winLeftX + 5, winY + winH / 2, winLeftX - 5, winY + winH + 10);
+        this.ctx.lineTo(winLeftX - 15, winY + winH + 10);
+        this.ctx.quadraticCurveTo(winLeftX - 5, winY + winH / 2, winLeftX - 15, winY - 5);
         this.ctx.fill();
 
-        // Player home specific: draw bed
-        if (isPlayerHome && building.interior?.hasBed) {
-            const bedPos = building.interior.bedPosition;
-            this.drawBed(bedPos.x, bedPos.y);
+        // Right curtain
+        this.ctx.beginPath();
+        this.ctx.moveTo(winLeftX + winW + 10, winY - 5);
+        this.ctx.quadraticCurveTo(winLeftX + winW - 5, winY + winH / 2, winLeftX + winW + 5, winY + winH + 10);
+        this.ctx.lineTo(winLeftX + winW + 15, winY + winH + 10);
+        this.ctx.quadraticCurveTo(winLeftX + winW + 5, winY + winH / 2, winLeftX + winW + 15, winY - 5);
+        this.ctx.fill();
+
+        // Right window with curtains
+        const winRightX = roomX + roomW - 120;
+
+        this.ctx.fillStyle = '#87ceeb';
+        this.ctx.fillRect(winRightX, winY, winW, winH);
+        this.ctx.strokeStyle = '#5d4037';
+        this.ctx.lineWidth = 4;
+        this.ctx.strokeRect(winRightX, winY, winW, winH);
+
+        this.ctx.lineWidth = 2;
+        this.ctx.beginPath();
+        this.ctx.moveTo(winRightX + winW / 2, winY);
+        this.ctx.lineTo(winRightX + winW / 2, winY + winH);
+        this.ctx.moveTo(winRightX, winY + winH / 2);
+        this.ctx.lineTo(winRightX + winW, winY + winH / 2);
+        this.ctx.stroke();
+
+        // Right window curtains
+        this.ctx.fillStyle = filling.color;
+        this.ctx.beginPath();
+        this.ctx.moveTo(winRightX - 10, winY - 5);
+        this.ctx.quadraticCurveTo(winRightX + 5, winY + winH / 2, winRightX - 5, winY + winH + 10);
+        this.ctx.lineTo(winRightX - 15, winY + winH + 10);
+        this.ctx.quadraticCurveTo(winRightX - 5, winY + winH / 2, winRightX - 15, winY - 5);
+        this.ctx.fill();
+        this.ctx.beginPath();
+        this.ctx.moveTo(winRightX + winW + 10, winY - 5);
+        this.ctx.quadraticCurveTo(winRightX + winW - 5, winY + winH / 2, winRightX + winW + 5, winY + winH + 10);
+        this.ctx.lineTo(winRightX + winW + 15, winY + winH + 10);
+        this.ctx.quadraticCurveTo(winRightX + winW + 5, winY + winH / 2, winRightX + winW + 15, winY - 5);
+        this.ctx.fill();
+
+        // Scroll/wall art between windows
+        const scrollX = roomX + roomW / 2 - 25;
+        this.ctx.fillStyle = '#fff8f0';
+        this.ctx.fillRect(scrollX, winY, 50, 55);
+        this.ctx.strokeStyle = '#8b6914';
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeRect(scrollX, winY, 50, 55);
+        // Scroll art (kanji-like design)
+        this.ctx.fillStyle = '#333';
+        this.ctx.font = '28px serif';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('福', scrollX + 25, winY + 40);
+        this.ctx.textAlign = 'left';
+
+        // Door at bottom center - sliding shoji door
+        const doorW = 90;
+        const doorH = 70;
+        const doorX = roomX + roomW / 2 - doorW / 2;
+        const doorY = roomY + roomH - doorH;
+
+        // Door frame
+        this.ctx.fillStyle = '#5d4037';
+        this.ctx.fillRect(doorX - 6, doorY - 6, doorW + 12, doorH + 12);
+
+        // Door panels (shoji style)
+        this.ctx.fillStyle = '#fff8f0';
+        this.ctx.fillRect(doorX, doorY, doorW, doorH);
+
+        // Door grid pattern
+        this.ctx.strokeStyle = '#8b6914';
+        this.ctx.lineWidth = 2;
+        for (let i = 0; i <= 3; i++) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(doorX + i * (doorW / 3), doorY);
+            this.ctx.lineTo(doorX + i * (doorW / 3), doorY + doorH);
+            this.ctx.stroke();
+        }
+        for (let i = 0; i <= 4; i++) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(doorX, doorY + i * (doorH / 4));
+            this.ctx.lineTo(doorX + doorW, doorY + i * (doorH / 4));
+            this.ctx.stroke();
         }
 
-        // Player home: draw placed decorations
+        // Door handle
+        this.ctx.fillStyle = '#333';
+        this.ctx.beginPath();
+        this.ctx.ellipse(doorX + doorW - 15, doorY + doorH / 2, 4, 8, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // NPC home: draw personalized decorations
+        if (!isPlayerHome && building.interior?.decorations) {
+            this.ctx.font = '28px sans-serif';
+            this.ctx.textAlign = 'center';
+            for (const deco of building.interior.decorations) {
+                this.ctx.fillText(deco.emoji, deco.x, deco.y);
+            }
+            this.ctx.textAlign = 'left';
+        }
+
+        // Player home: draw placed decorations (including bed)
         if (isPlayerHome && homeData.homeDecorations) {
             for (const deco of homeData.homeDecorations) {
-                this.ctx.font = '24px sans-serif';
-                this.ctx.textAlign = 'center';
-                this.ctx.fillText(deco.emoji, deco.x, deco.y);
-                this.ctx.textAlign = 'left';
-            }
-        }
-
-        // Furniture based on building (non-player homes)
-        if (!isPlayerHome) {
-            if (building.interior?.description) {
-                // Empty room - just show description
-            } else if (building.interior?.npc) {
-                // Room with NPC - add some furniture
-                // Table
-                this.ctx.fillStyle = '#8b6914';
-                this.ctx.fillRect(this.viewWidth / 2 + 60, 100, 50, 30);
-                // Rug
-                this.ctx.fillStyle = filling.color;
-                this.ctx.beginPath();
-                this.ctx.ellipse(this.viewWidth / 2 - 40, 120, 40, 25, 0, 0, Math.PI * 2);
-                this.ctx.fill();
+                if (deco.isBed) {
+                    // Draw bed using special bed renderer
+                    this.drawBed(deco.x, deco.y);
+                } else {
+                    // Draw regular furniture as emoji
+                    this.ctx.font = '32px sans-serif';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillText(deco.emoji, deco.x, deco.y);
+                    this.ctx.textAlign = 'left';
+                }
             }
         }
 
@@ -642,56 +806,52 @@ export class Renderer {
 
         // Placement mode cursor and preview
         if (homeData.isPlacingItem && homeData.placingItem) {
-            // Draw placement cursor
             const cursorX = homeData.placementCursor.x;
             const cursorY = homeData.placementCursor.y;
 
-            // Cursor box
             this.ctx.strokeStyle = '#4caf50';
-            this.ctx.lineWidth = 2;
+            this.ctx.lineWidth = 3;
             this.ctx.setLineDash([5, 5]);
             this.ctx.strokeRect(cursorX - 20, cursorY - 20, 40, 40);
             this.ctx.setLineDash([]);
 
-            // Item preview
-            this.ctx.font = '28px sans-serif';
+            this.ctx.font = '32px sans-serif';
             this.ctx.textAlign = 'center';
             this.ctx.globalAlpha = 0.7;
-            this.ctx.fillText(homeData.placingItem.emoji, cursorX, cursorY + 8);
+            this.ctx.fillText(homeData.placingItem.emoji, cursorX, cursorY + 10);
             this.ctx.globalAlpha = 1.0;
             this.ctx.textAlign = 'left';
         }
 
         // Building name header
-        this.ctx.fillStyle = 'rgba(255, 183, 197, 0.9)';
+        this.ctx.fillStyle = 'rgba(255, 183, 197, 0.95)';
         this.ctx.beginPath();
-        this.ctx.roundRect(20, 70, 200, 30, 8);
+        this.ctx.roundRect(roomX, roomY - 25, 180, 28, 6);
         this.ctx.fill();
 
-        this.ctx.fillStyle = '#fff';
+        this.ctx.fillStyle = '#5d4037';
         this.ctx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
-        this.ctx.textAlign = 'left';
-        this.ctx.fillText(building.data.ownerName, 30, 90);
+        this.ctx.fillText(building.data.ownerName, roomX + 10, roomY - 6);
 
-        // Description for empty rooms (non-player homes)
+        // Description for empty rooms
         if (!isPlayerHome && building.interior?.description && npcs.length === 0) {
-            this.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+            this.ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
             this.ctx.beginPath();
-            this.ctx.roundRect(30, this.viewHeight / 2 - 30, this.viewWidth - 60, 60, 12);
+            this.ctx.roundRect(roomX + 20, roomY + roomH / 2 - 25, roomW - 40, 50, 10);
             this.ctx.fill();
 
             this.ctx.fillStyle = '#5d4037';
             this.ctx.font = '16px "M PLUS Rounded 1c", sans-serif';
             this.ctx.textAlign = 'center';
-            this.ctx.fillText(building.interior.description, this.viewWidth / 2, this.viewHeight / 2 + 5);
+            this.ctx.fillText(building.interior.description, roomX + roomW / 2, roomY + roomH / 2 + 5);
             this.ctx.textAlign = 'left';
         }
 
         // Sleep message
         if (homeData.sleepMessage) {
-            this.ctx.fillStyle = 'rgba(100, 100, 150, 0.9)';
+            this.ctx.fillStyle = 'rgba(70, 70, 120, 0.95)';
             this.ctx.beginPath();
-            this.ctx.roundRect(this.viewWidth / 2 - 100, this.viewHeight / 2 - 25, 200, 50, 12);
+            this.ctx.roundRect(this.viewWidth / 2 - 100, this.viewHeight / 2 - 25, 200, 50, 10);
             this.ctx.fill();
 
             this.ctx.fillStyle = '#fff';
@@ -702,48 +862,70 @@ export class Renderer {
         }
 
         // Exit/control hints
-        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
         this.ctx.font = '12px "M PLUS Rounded 1c", sans-serif';
         this.ctx.textAlign = 'center';
 
         if (homeData.isPlacingItem) {
-            this.ctx.fillText('Move: WASD • Tab: Next item • Space: Place • ESC: Cancel', this.viewWidth / 2, this.viewHeight - 10);
+            this.ctx.fillText('Move: WASD • Tab: Next item • Space: Place • ESC: Cancel', this.viewWidth / 2, this.viewHeight - 15);
         } else if (isPlayerHome) {
-            this.ctx.fillText('Q: Exit • P: Place item • X: Pick up • Space near bed: Sleep', this.viewWidth / 2, this.viewHeight - 10);
+            this.ctx.fillText('Q: Exit • P: Place item • X: Pick up • Space near bed: Sleep', this.viewWidth / 2, this.viewHeight - 15);
         } else {
-            this.ctx.fillText('Press Q or ESC to exit • Space to interact', this.viewWidth / 2, this.viewHeight - 10);
+            this.ctx.fillText('Press Q or ESC to exit • Space to interact', this.viewWidth / 2, this.viewHeight - 15);
         }
         this.ctx.textAlign = 'left';
     }
 
     drawBed(x, y) {
-        // Bed frame
-        this.ctx.fillStyle = '#8b4513';
-        this.ctx.fillRect(x - 25, y - 10, 50, 60);
+        // Futon-style bed (larger, more visible)
+        const bedW = 80;
+        const bedH = 100;
 
-        // Mattress
+        // Futon base/mattress
         this.ctx.fillStyle = '#fff8f0';
-        this.ctx.fillRect(x - 22, y - 7, 44, 50);
+        this.ctx.beginPath();
+        this.ctx.roundRect(x - bedW / 2, y - 10, bedW, bedH, 8);
+        this.ctx.fill();
+
+        // Futon border
+        this.ctx.strokeStyle = '#ddd';
+        this.ctx.lineWidth = 2;
+        this.ctx.beginPath();
+        this.ctx.roundRect(x - bedW / 2, y - 10, bedW, bedH, 8);
+        this.ctx.stroke();
 
         // Pillow
         this.ctx.fillStyle = '#ffcccc';
         this.ctx.beginPath();
-        this.ctx.ellipse(x, y + 5, 18, 10, 0, 0, Math.PI * 2);
+        this.ctx.ellipse(x, y + 10, 28, 14, 0, 0, Math.PI * 2);
         this.ctx.fill();
+        this.ctx.strokeStyle = '#ffaaaa';
+        this.ctx.lineWidth = 1;
+        this.ctx.stroke();
 
         // Blanket
         this.ctx.fillStyle = '#ffb7c5';
-        this.ctx.fillRect(x - 20, y + 18, 40, 25);
+        this.ctx.beginPath();
+        this.ctx.roundRect(x - bedW / 2 + 5, y + 30, bedW - 10, 55, 6);
+        this.ctx.fill();
 
-        // Blanket pattern
-        this.ctx.strokeStyle = '#ff99aa';
-        this.ctx.lineWidth = 1;
+        // Blanket pattern (cute dumpling pattern)
+        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
         for (let i = 0; i < 3; i++) {
-            this.ctx.beginPath();
-            this.ctx.moveTo(x - 15 + i * 15, y + 20);
-            this.ctx.lineTo(x - 15 + i * 15, y + 40);
-            this.ctx.stroke();
+            for (let j = 0; j < 2; j++) {
+                this.ctx.beginPath();
+                this.ctx.arc(x - 20 + i * 20, y + 45 + j * 25, 6, 0, Math.PI * 2);
+                this.ctx.fill();
+            }
         }
+
+        // Blanket fold line
+        this.ctx.strokeStyle = '#ff99aa';
+        this.ctx.lineWidth = 2;
+        this.ctx.beginPath();
+        this.ctx.moveTo(x - bedW / 2 + 10, y + 32);
+        this.ctx.lineTo(x + bedW / 2 - 10, y + 32);
+        this.ctx.stroke();
     }
 
     drawInteriorDumpling(entity, x, y, equippedItems = null) {
@@ -1089,7 +1271,7 @@ export class Renderer {
         this.ctx.textAlign = 'left';
     }
 
-    drawDialogue(name, text, choices = null) {
+    drawDialogue(name, text, choices = null, selectedChoice = 0) {
         // Calculate box height based on whether we have choices
         const baseHeight = 100;
         const choiceHeight = choices ? choices.length * 35 + 20 : 0;
@@ -1133,15 +1315,26 @@ export class Renderer {
             for (let i = 0; i < choices.length; i++) {
                 const choiceY = choiceStartY + i * 35;
                 const choiceText = choices[i].text;
+                const isSelected = i === selectedChoice;
 
-                // Choice background (subtle)
-                this.ctx.fillStyle = 'rgba(255, 183, 197, 0.2)';
-                this.ctx.beginPath();
-                this.ctx.roundRect(boxX + 25, choiceY - 5, boxWidth - 50, 30, 8);
-                this.ctx.fill();
+                // Choice background - highlight selected
+                if (isSelected) {
+                    this.ctx.fillStyle = 'rgba(255, 183, 197, 0.6)';
+                    this.ctx.strokeStyle = '#ffb7c5';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.beginPath();
+                    this.ctx.roundRect(boxX + 25, choiceY - 5, boxWidth - 50, 30, 8);
+                    this.ctx.fill();
+                    this.ctx.stroke();
+                } else {
+                    this.ctx.fillStyle = 'rgba(255, 183, 197, 0.2)';
+                    this.ctx.beginPath();
+                    this.ctx.roundRect(boxX + 25, choiceY - 5, boxWidth - 50, 30, 8);
+                    this.ctx.fill();
+                }
 
-                // Number badge
-                this.ctx.fillStyle = '#ffb7c5';
+                // Number badge - brighter if selected
+                this.ctx.fillStyle = isSelected ? '#ff8fa3' : '#ffb7c5';
                 this.ctx.beginPath();
                 this.ctx.arc(boxX + 45, choiceY + 10, 12, 0, Math.PI * 2);
                 this.ctx.fill();
@@ -1152,17 +1345,24 @@ export class Renderer {
                 this.ctx.fillText((i + 1).toString(), boxX + 45, choiceY + 15);
                 this.ctx.textAlign = 'left';
 
-                // Choice text
-                this.ctx.fillStyle = '#5d4037';
-                this.ctx.font = '16px "M PLUS Rounded 1c", sans-serif';
+                // Choice text - bolder if selected
+                this.ctx.fillStyle = isSelected ? '#3d2017' : '#5d4037';
+                this.ctx.font = isSelected ? 'bold 16px "M PLUS Rounded 1c", sans-serif' : '16px "M PLUS Rounded 1c", sans-serif';
                 this.ctx.fillText(choiceText, boxX + 70, choiceY + 15);
+
+                // Selection arrow for selected choice
+                if (isSelected) {
+                    this.ctx.fillStyle = '#ff8fa3';
+                    this.ctx.font = '14px sans-serif';
+                    this.ctx.fillText('▶', boxX + 30, choiceY + 15);
+                }
             }
 
             // Hint text
             this.ctx.fillStyle = '#999';
             this.ctx.font = 'italic 12px "M PLUS Rounded 1c", sans-serif';
             this.ctx.textAlign = 'right';
-            this.ctx.fillText('Press 1-' + choices.length + ' to choose', boxX + boxWidth - 30, boxY + boxHeight - 15);
+            this.ctx.fillText('↑↓ to select, Space/Enter to confirm', boxX + boxWidth - 30, boxY + boxHeight - 15);
             this.ctx.textAlign = 'left';
         } else {
             // Continue indicator (no choices - just show continue prompt)
@@ -1524,7 +1724,63 @@ export class Renderer {
     }
 
     drawTreasureHunt(treasure) {
-        // Overlay hint at top of screen
+        // If found, show celebration overlay
+        if (treasure.found) {
+            // Semi-transparent overlay
+            this.ctx.fillStyle = 'rgba(255, 215, 0, 0.3)';
+            this.ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+            // Draw sparkles/confetti
+            const time = Date.now() / 100;
+            const confettiColors = ['#ff6b6b', '#4ecdc4', '#ffe66d', '#95e1d3', '#f38181', '#aa96da'];
+            for (let i = 0; i < 30; i++) {
+                const x = (this.viewWidth / 2) + Math.sin(time + i * 0.5) * (100 + i * 5);
+                const y = (this.viewHeight / 2) + Math.cos(time + i * 0.7) * (80 + i * 3);
+                const size = 5 + Math.sin(time + i) * 3;
+                this.ctx.fillStyle = confettiColors[i % confettiColors.length];
+                this.ctx.beginPath();
+                if (i % 3 === 0) {
+                    // Star shape
+                    this.ctx.font = `${size * 3}px sans-serif`;
+                    this.ctx.fillText('✦', x, y);
+                } else {
+                    // Circle
+                    this.ctx.arc(x, y, size, 0, Math.PI * 2);
+                    this.ctx.fill();
+                }
+            }
+
+            // Big treasure chest
+            this.ctx.font = '80px sans-serif';
+            this.ctx.textAlign = 'center';
+            const bounce = Math.sin(Date.now() / 150) * 10;
+            this.ctx.fillText('💰', this.viewWidth / 2, this.viewHeight / 2 + bounce);
+
+            // Congratulations banner
+            this.ctx.fillStyle = 'rgba(76, 175, 80, 0.95)';
+            this.ctx.beginPath();
+            this.ctx.roundRect(this.viewWidth / 2 - 180, this.viewHeight / 2 - 100, 360, 60, 16);
+            this.ctx.fill();
+
+            this.ctx.fillStyle = '#fff';
+            this.ctx.font = 'bold 28px "M PLUS Rounded 1c", sans-serif';
+            this.ctx.fillText('🎉 TREASURE FOUND! 🎉', this.viewWidth / 2, this.viewHeight / 2 - 62);
+
+            // Prize amount
+            this.ctx.fillStyle = 'rgba(255, 215, 0, 0.95)';
+            this.ctx.beginPath();
+            this.ctx.roundRect(this.viewWidth / 2 - 100, this.viewHeight / 2 + 50, 200, 45, 12);
+            this.ctx.fill();
+
+            this.ctx.fillStyle = '#5d4037';
+            this.ctx.font = 'bold 24px "M PLUS Rounded 1c", sans-serif';
+            this.ctx.fillText(`+${treasure.prize} coins!`, this.viewWidth / 2, this.viewHeight / 2 + 82);
+
+            this.ctx.textAlign = 'left';
+            return;
+        }
+
+        // Normal treasure hunt overlay (not found yet)
         this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
         this.ctx.beginPath();
         this.ctx.roundRect(this.viewWidth / 2 - 150, 10, 300, 60, 12);
@@ -1535,25 +1791,27 @@ export class Renderer {
         this.ctx.textAlign = 'center';
         this.ctx.fillText('🔍 Treasure Hunt!', this.viewWidth / 2, 32);
 
-        // Temperature hint
+        // Temperature hint with color
         this.ctx.font = 'bold 20px "M PLUS Rounded 1c", sans-serif';
-        if (treasure.found) {
-            this.ctx.fillStyle = '#4caf50';
-        } else if (treasure.hintText.includes('HOT') || treasure.hintText.includes('BURNING')) {
+        if (treasure.hintText.includes('BURNING')) {
+            this.ctx.fillStyle = '#ff4444';
+        } else if (treasure.hintText.includes('HOT')) {
             this.ctx.fillStyle = '#ff6b6b';
-        } else if (treasure.hintText.includes('Warm') || treasure.hintText.includes('Very Hot')) {
+        } else if (treasure.hintText.includes('Very Hot')) {
+            this.ctx.fillStyle = '#ff8844';
+        } else if (treasure.hintText.includes('Warm')) {
             this.ctx.fillStyle = '#ffaa00';
-        } else {
+        } else if (treasure.hintText.includes('Cool')) {
             this.ctx.fillStyle = '#64b5f6';
+        } else {
+            this.ctx.fillStyle = '#4fc3f7';
         }
         this.ctx.fillText(treasure.hintText, this.viewWidth / 2, 58);
 
         // Prize amount
-        if (!treasure.found) {
-            this.ctx.fillStyle = '#fff';
-            this.ctx.font = '12px "M PLUS Rounded 1c", sans-serif';
-            this.ctx.fillText(`Prize: ${treasure.prize} coins | ESC to quit`, this.viewWidth / 2, this.viewHeight - 15);
-        }
+        this.ctx.fillStyle = '#fff';
+        this.ctx.font = '12px "M PLUS Rounded 1c", sans-serif';
+        this.ctx.fillText(`Prize: ${treasure.prize} coins | ESC to quit`, this.viewWidth / 2, this.viewHeight - 15);
 
         this.ctx.textAlign = 'left';
     }

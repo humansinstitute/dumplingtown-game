@@ -52,13 +52,45 @@ export class World {
         const centerX = Math.floor(this.widthTiles / 2);
         const centerY = Math.floor(this.heightTiles / 2);
 
+        // Soy Sauce River - runs horizontally through the middle of town
+        // Position it between the top houses and bottom houses
+        const riverY = centerY + 5;  // Just below center
+        const riverWidth = 2; // 2 tiles wide
+
+        // Check if this is the river
+        if (y >= riverY && y < riverY + riverWidth && x > 1 && x < this.widthTiles - 2) {
+            // Main bridge - wide and centered on the main path
+            if (x >= centerX - 3 && x <= centerX + 3) {
+                return 'bridge';
+            }
+            // West bridge
+            if (x >= 10 && x <= 14) {
+                return 'bridge';
+            }
+            // East bridge
+            if (x >= this.widthTiles - 15 && x <= this.widthTiles - 11) {
+                return 'bridge';
+            }
+            return 'soy_sauce';
+        }
+
         // Horizontal main path
         if (y >= centerY - 1 && y <= centerY + 1) {
             return 'path';
         }
 
-        // Vertical main path
+        // Vertical main path - extends all the way down (crosses river via bridge)
         if (x >= centerX - 1 && x <= centerX + 1) {
+            return 'path';
+        }
+
+        // Paths leading to bridges
+        // West bridge path
+        if (x >= 11 && x <= 13 && y >= riverY - 3 && y < riverY + riverWidth + 3) {
+            return 'path';
+        }
+        // East bridge path
+        if (x >= this.widthTiles - 14 && x <= this.widthTiles - 12 && y >= riverY - 3 && y < riverY + riverWidth + 3) {
             return 'path';
         }
 
@@ -68,13 +100,13 @@ export class World {
             return 'path';
         }
 
-        // Small pond in corner
-        if (x >= 45 && x <= 52 && y >= 32 && y <= 38) {
+        // Small decorative pond in corner (away from river)
+        if (x >= 5 && x <= 9 && y >= 5 && y <= 9) {
             return 'water';
         }
 
         // Side paths to houses
-        if ((y === 10 || y === 35) && (x > 5 && x < this.widthTiles - 5)) {
+        if ((y === 10 || y === 38) && (x > 5 && x < this.widthTiles - 5)) {
             if (x % 8 < 3) return 'path';
         }
 
@@ -95,6 +127,13 @@ export class World {
                 filling: 'pork', name: "Buta-kun's House",
                 type: 'home',
                 interior: {
+                    decorations: [
+                        { emoji: '🍵', x: 120, y: 175, name: 'Tea set' },
+                        { emoji: '🪴', x: 280, y: 165, name: 'Potted plant' },
+                        { emoji: '🧶', x: 100, y: 220, name: 'Knitting basket' },
+                        { emoji: '🖼️', x: 200, y: 145, name: 'Family portrait' },
+                        { emoji: '🥧', x: 260, y: 220, name: 'Fresh pie' }
+                    ],
                     npc: {
                         name: 'Grandma Gyoza',
                         filling: 'pork',
@@ -169,6 +208,13 @@ export class World {
                 filling: 'veggie', name: "Yasai-san's House",
                 type: 'home',
                 interior: {
+                    decorations: [
+                        { emoji: '🧸', x: 100, y: 180, name: 'Teddy bear' },
+                        { emoji: '🧱', x: 280, y: 175, name: 'Building blocks' },
+                        { emoji: '🎨', x: 120, y: 220, name: 'Crayons' },
+                        { emoji: '⚽', x: 260, y: 215, name: 'Soccer ball' },
+                        { emoji: '📚', x: 90, y: 160, name: 'Picture books' }
+                    ],
                     npc: {
                         name: 'Little Sprout',
                         filling: 'veggie',
@@ -212,6 +258,14 @@ export class World {
                 filling: 'sweet', name: "Ichigo's House",
                 type: 'home',
                 interior: {
+                    decorations: [
+                        { emoji: '🪞', x: 100, y: 165, name: 'Vanity mirror' },
+                        { emoji: '💄', x: 130, y: 175, name: 'Makeup kit' },
+                        { emoji: '🎀', x: 280, y: 170, name: 'Pink bow' },
+                        { emoji: '🧸', x: 260, y: 210, name: 'Bunny plushie' },
+                        { emoji: '🕯️', x: 110, y: 215, name: 'Strawberry candle' },
+                        { emoji: '💕', x: 200, y: 150, name: 'Heart decoration' }
+                    ],
                     npc: {
                         name: 'Ichigo',
                         filling: 'sweet',
@@ -284,10 +338,18 @@ export class World {
 
             // Bottom row
             {
-                x: centerX - 200, y: centerY + 140,
+                x: centerX - 140, y: centerY + 140,
                 filling: 'pork', name: "Nikuman's House",
                 type: 'home',
                 interior: {
+                    decorations: [
+                        { emoji: '🏋️', x: 100, y: 175, name: 'Dumbbells' },
+                        { emoji: '🥊', x: 280, y: 160, name: 'Punching bag' },
+                        { emoji: '🧘', x: 120, y: 220, name: 'Yoga mat' },
+                        { emoji: '🏆', x: 200, y: 145, name: 'Trophy' },
+                        { emoji: '💪', x: 260, y: 215, name: 'Motivation poster' },
+                        { emoji: '🥤', x: 90, y: 160, name: 'Protein shake' }
+                    ],
                     npc: {
                         name: 'Nikuman',
                         filling: 'pork',
@@ -379,6 +441,14 @@ export class World {
                 filling: 'shrimp', name: "Tako-san's House",
                 type: 'home',
                 interior: {
+                    decorations: [
+                        { emoji: '📜', x: 100, y: 170, name: 'Poetry scroll' },
+                        { emoji: '🖋️', x: 130, y: 180, name: 'Ink and brush' },
+                        { emoji: '📚', x: 280, y: 165, name: 'Book collection' },
+                        { emoji: '🪷', x: 260, y: 210, name: 'Meditation lotus' },
+                        { emoji: '🕯️', x: 90, y: 215, name: 'Reading candle' },
+                        { emoji: '🎋', x: 200, y: 150, name: 'Bamboo arrangement' }
+                    ],
                     npc: {
                         name: 'Tako-san',
                         filling: 'shrimp',
@@ -436,6 +506,14 @@ export class World {
                 filling: 'veggie', name: "Community Center",
                 type: 'home',
                 interior: {
+                    decorations: [
+                        { emoji: '🗂️', x: 100, y: 175, name: 'Filing cabinet' },
+                        { emoji: '📋', x: 130, y: 165, name: 'Bulletin board' },
+                        { emoji: '🏛️', x: 200, y: 145, name: 'Town seal' },
+                        { emoji: '📰', x: 280, y: 170, name: 'Town newspaper' },
+                        { emoji: '🪑', x: 260, y: 215, name: 'Meeting chair' },
+                        { emoji: '🎖️', x: 90, y: 210, name: 'Service awards' }
+                    ],
                     npc: {
                         name: 'Mayor Mochi',
                         filling: 'veggie',
@@ -538,14 +616,37 @@ export class World {
                     ]
                 }
             },
+            // Furniture Shop
+            {
+                x: centerX - 220, y: centerY + 140,
+                filling: 'veggie', name: "Futon & Friends",
+                type: 'shop',
+                interior: {
+                    shopkeeper: {
+                        name: 'Tatami Tim',
+                        filling: 'veggie'
+                    },
+                    items: [
+                        { id: 'furn_futon', name: 'Cozy Futon', price: 100, emoji: '🛏️', slot: 'furniture', isBed: true, description: 'A comfy futon for sleeping!' },
+                        { id: 'furn_plant', name: 'Potted Bamboo', price: 30, emoji: '🎋', slot: 'furniture', description: 'A lucky bamboo plant!' },
+                        { id: 'furn_lantern', name: 'Paper Lantern', price: 25, emoji: '🏮', slot: 'furniture', description: 'Warm ambient lighting~' },
+                        { id: 'furn_bonsai', name: 'Bonsai Tree', price: 45, emoji: '🌳', slot: 'furniture', description: 'A tiny peaceful tree' },
+                        { id: 'furn_fan', name: 'Folding Fan', price: 20, emoji: '🪭', slot: 'furniture', description: 'Decorative wall fan' },
+                        { id: 'furn_vase', name: 'Flower Vase', price: 35, emoji: '🏺', slot: 'furniture', description: 'For pretty flowers!' },
+                        { id: 'furn_cat', name: 'Lucky Cat', price: 50, emoji: '🐱', slot: 'furniture', description: 'Maneki-neko brings fortune!' },
+                        { id: 'furn_cushion', name: 'Floor Cushion', price: 15, emoji: '🛋️', slot: 'furniture', description: 'Comfy zabuton cushion' },
+                        { id: 'furn_painting', name: 'Mt. Fuji Art', price: 60, emoji: '🗻', slot: 'furniture', description: 'Beautiful mountain painting' },
+                        { id: 'furn_fish', name: 'Koi Pond', price: 75, emoji: '🐠', slot: 'furniture', description: 'Miniature koi pond!' },
+                        { id: 'furn_tea', name: 'Tea Set', price: 40, emoji: '🍵', slot: 'furniture', description: 'Traditional tea ceremony set' }
+                    ]
+                }
+            },
             // Player's home - special house they can decorate
             {
                 x: centerX, y: centerY + 140,
                 filling: 'pork', name: "Your Home",
                 type: 'playerHome',
                 interior: {
-                    hasBed: true,
-                    bedPosition: { x: 180, y: 50 },
                     description: "Home sweet home! This is your cozy dumpling house."
                 }
             }
@@ -664,7 +765,7 @@ export class World {
             const tileY = Math.floor(corner.y / this.tileSize);
             const tile = this.getTile(tileX, tileY);
 
-            if (tile === 'wall' || tile === 'water') {
+            if (tile === 'wall' || tile === 'water' || tile === 'soy_sauce') {
                 return false;
             }
         }

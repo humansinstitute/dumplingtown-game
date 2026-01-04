@@ -441,6 +441,151 @@ export class Game {
         // Create player at spawn point
         const spawn = this.world.getSpawnPoint();
         this.player = new Player(spawn.x, spawn.y, filling);
+
+        // Try to load saved game state
+        const hadSave = this.loadGame();
+
+        // If no save existed, set up default home furniture
+        if (!hadSave) {
+            this.initializeDefaultHome();
+        }
+
+        // If loaded, update player filling from save (if different)
+        if (this.player) {
+            this.player.filling = filling;
+            this.player.fillingData = this.player.fillingData || {};
+        }
+
+        // Save current state
+        this.saveGame();
+    }
+
+    // Set up default furniture for a new player's home
+    initializeDefaultHome() {
+        this.homeDecorations = [
+            {
+                id: 'home_bed',
+                name: 'Cozy Futon',
+                emoji: '🛏️',
+                slot: 'furniture',
+                isBed: true,
+                x: 280,
+                y: 180,
+                instanceId: 'bed_default'
+            }
+        ];
+    }
+
+    // ============================================
+    // SAVE / LOAD SYSTEM
+    // ============================================
+
+    saveGame() {
+        const saveData = {
+            version: 1,
+            savedAt: Date.now(),
+            playerFilling: this.player?.filling || 'pork',
+            playerCoins: this.playerCoins,
+            playerInventory: this.playerInventory,
+            equippedItems: this.equippedItems,
+            homeDecorations: this.homeDecorations,
+            activeQuests: this.activeQuests
+        };
+
+        try {
+            localStorage.setItem('dumplingtown.save.v1', JSON.stringify(saveData));
+        } catch (e) {
+            console.warn('Failed to save game:', e);
+        }
+    }
+
+    loadGame() {
+        try {
+            const saved = localStorage.getItem('dumplingtown.save.v1');
+            if (!saved) return false;
+
+            const saveData = JSON.parse(saved);
+
+            // Load state
+            if (saveData.playerCoins !== undefined) {
+                this.playerCoins = saveData.playerCoins;
+            }
+            if (saveData.playerInventory) {
+                this.playerInventory = saveData.playerInventory;
+            }
+            if (saveData.equippedItems) {
+                this.equippedItems = saveData.equippedItems;
+            }
+            if (saveData.homeDecorations) {
+                this.homeDecorations = saveData.homeDecorations;
+            }
+            if (saveData.activeQuests) {
+                this.activeQuests = saveData.activeQuests;
+            }
+
+            console.log('Game loaded from save');
+            return true;
+        } catch (e) {
+            console.warn('Failed to load game:', e);
+            return false;
+        }
+    }
+
+    // Check if there's a saved game
+    hasSavedGame() {
+        return localStorage.getItem('dumplingtown.save.v1') !== null;
+    }
+
+    // Clear saved game
+    clearSave() {
+        localStorage.removeItem('dumplingtown.save.v1');
+    }
+
+    // Load saved game and start directly (skips filling selection)
+    loadAndStart() {
+        try {
+            const saved = localStorage.getItem('dumplingtown.save.v1');
+            if (!saved) {
+                console.warn('No save found, cannot continue');
+                return false;
+            }
+
+            const saveData = JSON.parse(saved);
+            const filling = saveData.playerFilling || 'pork';
+
+            // Create player with saved filling
+            const spawn = this.world.getSpawnPoint();
+            this.player = new Player(spawn.x, spawn.y, filling);
+
+            // Load all saved state
+            if (saveData.playerCoins !== undefined) {
+                this.playerCoins = saveData.playerCoins;
+            }
+            if (saveData.playerInventory) {
+                this.playerInventory = saveData.playerInventory;
+            }
+            if (saveData.equippedItems) {
+                this.equippedItems = saveData.equippedItems;
+            }
+            if (saveData.homeDecorations && saveData.homeDecorations.length > 0) {
+                this.homeDecorations = saveData.homeDecorations;
+            } else {
+                // Old save without furniture - initialize default home
+                this.initializeDefaultHome();
+            }
+            if (saveData.activeQuests) {
+                this.activeQuests = saveData.activeQuests;
+            }
+
+            console.log('Continuing from save with filling:', filling);
+
+            // Start the game
+            this.start();
+            return true;
+        } catch (e) {
+            console.error('Failed to load and start:', e);
+            return false;
+        }
     }
 
     start() {
@@ -470,7 +615,11 @@ export class Game {
             this.state !== GameState.DIALOGUE &&
             this.state !== GameState.INSIDE_BUILDING &&
             this.state !== GameState.SHOPPING &&
-            this.state !== GameState.INVENTORY) {
+            this.state !== GameState.INVENTORY &&
+            this.state !== GameState.MINIGAME_RPS &&
+            this.state !== GameState.MINIGAME_RHYTHM &&
+            this.state !== GameState.MINIGAME_FISHING &&
+            this.state !== GameState.MINIGAME_TREASURE) {
             return;
         }
 
@@ -556,11 +705,18 @@ export class Game {
                 const newX = this.playerInteriorPos.x + dx * speed * deltaTime * 60;
                 const newY = this.playerInteriorPos.y + dy * speed * deltaTime * 60;
 
-                // Clamp to interior bounds (use view dimensions for full room)
-                const roomWidth = this.viewWidth / 2;  // Account for scale
-                const roomHeight = this.viewHeight / 2;
-                this.playerInteriorPos.x = Math.max(30, Math.min(roomWidth - 30, newX));
-                this.playerInteriorPos.y = Math.max(70, Math.min(roomHeight - 40, newY));
+                // Clamp to interior bounds - match the cozy room layout
+                const margin = 40;
+                const roomX = margin;
+                const roomY = margin + 20;
+                const roomW = this.viewWidth - margin * 2;
+                const roomH = this.viewHeight - margin * 2 - 40;
+                const wallHeight = 80;
+                const floorTop = roomY + wallHeight + 20;  // Below wall
+                const floorBottom = roomY + roomH - 80;     // Above door
+
+                this.playerInteriorPos.x = Math.max(roomX + 50, Math.min(roomX + roomW - 50, newX));
+                this.playerInteriorPos.y = Math.max(floorTop, Math.min(floorBottom, newY));
 
                 // Update player animation
                 if (this.player) {
@@ -768,8 +924,17 @@ export class Game {
                     }
                 }
             }
-            // Check if near door to exit
-            if (this.playerInteriorPos.y > 180) {
+            // Check if near door to exit (bottom center of room)
+            const doorCenterX = this.viewWidth / 2;
+            const margin = 40;
+            const roomY = margin + 20;
+            const roomH = this.viewHeight - margin * 2 - 40;
+            const doorY = roomY + roomH - 50;
+
+            const nearDoorX = Math.abs(this.playerInteriorPos.x - doorCenterX) < 60;
+            const nearDoorY = this.playerInteriorPos.y > doorY - 30;
+
+            if (nearDoorX && nearDoorY) {
                 this.exitBuilding();
             }
             return;
@@ -824,7 +989,15 @@ export class Game {
 
     enterBuilding(house) {
         this.currentBuilding = house;
-        this.playerInteriorPos = { x: 120, y: 180 }; // Start near door
+        // Start in center of room, near door
+        const margin = 40;
+        const roomY = margin + 20;
+        const roomH = this.viewHeight - margin * 2 - 40;
+        const wallHeight = 80;
+        this.playerInteriorPos = {
+            x: this.viewWidth / 2,
+            y: roomY + wallHeight + (roomH - wallHeight) / 2  // Middle of floor area
+        };
         this.isPlacingItem = false;
 
         // Set up interior based on building type
@@ -840,10 +1013,14 @@ export class Game {
             this.state = GameState.INSIDE_BUILDING;
 
             // Create interior NPC if exists (static house NPC)
+            // Position near kotatsu in center of room
+            const npcX = this.viewWidth / 2 - 50;
+            const npcY = 180;
+
             this.interiorNpcs = [];
             if (house.interior?.npc) {
                 const npcData = house.interior.npc;
-                const interiorNpc = new NPC(120, 80, npcData.filling, npcData.name, npcData.dialogue);
+                const interiorNpc = new NPC(npcX, npcY, npcData.filling, npcData.name, npcData.dialogue);
                 this.interiorNpcs.push(interiorNpc);
             }
 
@@ -851,20 +1028,29 @@ export class Game {
             for (const npc of this.npcs) {
                 if (npc.isIndoors && npc.homeHouse === house) {
                     // Create a temporary interior NPC based on the wandering NPC
-                    const homeNpc = new NPC(80, 100, npc.filling, npc.name, npc.dialogue);
+                    const homeNpc = new NPC(npcX + 60, npcY + 20, npc.filling, npc.name, npc.dialogue);
                     this.interiorNpcs.push(homeNpc);
                 }
             }
         }
     }
 
-    // Check if player is near the bed
+    // Check if player is near the bed (finds bed in homeDecorations)
     isNearBed() {
-        if (!this.currentBuilding?.interior?.hasBed) return false;
-        const bedPos = this.currentBuilding.interior.bedPosition;
-        const dx = Math.abs(this.playerInteriorPos.x - bedPos.x);
-        const dy = Math.abs(this.playerInteriorPos.y - bedPos.y);
-        return dx < 40 && dy < 40;
+        if (this.currentBuilding?.buildingType !== 'playerHome') return false;
+
+        // Find the bed in home decorations
+        const bed = this.homeDecorations.find(d => d.isBed);
+        if (!bed) return false;
+
+        const dx = Math.abs(this.playerInteriorPos.x - bed.x);
+        const dy = Math.abs(this.playerInteriorPos.y - bed.y);
+        return dx < 50 && dy < 60;
+    }
+
+    // Find the bed decoration (for rendering)
+    getBedDecoration() {
+        return this.homeDecorations.find(d => d.isBed);
     }
 
     // Sleep in bed
@@ -909,6 +1095,9 @@ export class Game {
         if (this.placingItemIndex >= this.playerInventory.length) {
             this.placingItemIndex = Math.max(0, this.playerInventory.length - 1);
         }
+
+        // Auto-save after placing furniture
+        this.saveGame();
     }
 
     // Pick up a placed decoration
@@ -933,6 +1122,8 @@ export class Game {
                 });
                 // Remove from decorations
                 this.homeDecorations.splice(i, 1);
+                // Auto-save after picking up
+                this.saveGame();
                 return true;
             }
         }
@@ -964,6 +1155,9 @@ export class Game {
             // Show purchase message
             this.purchaseMessage = `Bought ${item.name}!`;
             this.purchaseMessageTimer = 2; // 2 seconds
+
+            // Auto-save after purchase
+            this.saveGame();
         }
     }
 
@@ -1048,14 +1242,18 @@ export class Game {
         }
 
         // Handle quest state changes
+        let stateChanged = false;
         if (node.questStart) {
             this.activeQuests[node.questStart] = 'active';
+            stateChanged = true;
         }
         if (node.questProgress) {
             this.activeQuests[node.questProgress] = 'delivered';
+            stateChanged = true;
         }
         if (node.questComplete) {
             this.activeQuests[node.questComplete] = 'complete';
+            stateChanged = true;
         }
 
         // Check for coin reward
@@ -1063,6 +1261,12 @@ export class Game {
             this.playerCoins += node.reward;
             this.rewardMessage = `+${node.reward} coins!`;
             this.rewardMessageTimer = 2.5;
+            stateChanged = true;
+        }
+
+        // Auto-save if something important changed
+        if (stateChanged) {
+            this.saveGame();
         }
 
         // Check for mini-game trigger
@@ -1135,6 +1339,9 @@ export class Game {
             // Equip (replace current)
             this.equippedItems[item.slot] = item;
         }
+
+        // Auto-save after equip change
+        this.saveGame();
     }
 
     // Input handling
@@ -1554,9 +1761,10 @@ export class Game {
             if (rps.timer > 2) {
                 // Give reward if player won
                 if (rps.playerScore > rps.npcScore) {
-                    this.coins += 40;
+                    this.playerCoins += 40;
                     this.rewardMessage = "You won 40 coins!";
                     this.rewardMessageTimer = 2;
+                    this.saveGame();
                 }
                 this.state = GameState.INSIDE_BUILDING;
             }
@@ -1662,9 +1870,10 @@ export class Game {
             if (rhythm.timer > 3) {
                 // Calculate reward based on score
                 const reward = Math.floor(rhythm.score / 10) * 5 + 20;
-                this.coins += reward;
+                this.playerCoins += reward;
                 this.rewardMessage = `Cooking complete! +${reward} coins!`;
                 this.rewardMessageTimer = 2;
+                this.saveGame();
                 this.state = GameState.INSIDE_BUILDING;
             }
         }
@@ -1775,9 +1984,10 @@ export class Game {
         if (fish.phase === 'caught') {
             fish.timer += deltaTime;
             if (fish.timer > 2) {
-                this.coins += fish.fishType.value;
+                this.playerCoins += fish.fishType.value;
                 this.rewardMessage = `Caught ${fish.fishType.name}! +${fish.fishType.value} coins!`;
                 this.rewardMessageTimer = 2;
+                this.saveGame();
                 this.state = GameState.PLAYING;
             }
         }
@@ -1823,7 +2033,15 @@ export class Game {
 
     updateTreasureHunt(deltaTime) {
         const treasure = this.miniGame.treasure;
-        if (!treasure.active || treasure.found) return;
+        if (!treasure.active) return;
+
+        // Update celebration timer if found
+        if (treasure.found) {
+            if (treasure.celebrationTimer > 0) {
+                treasure.celebrationTimer -= deltaTime;
+            }
+            return;
+        }
 
         // Calculate distance to treasure
         const dx = this.player.x - treasure.targetX;
@@ -1834,14 +2052,17 @@ export class Game {
         if (distance < 30) {
             treasure.hintText = "🔥 YOU FOUND IT! 🔥";
             treasure.found = true;
-            this.coins += treasure.prize;
+            treasure.celebrationTimer = 2; // 2 seconds of celebration
+            this.playerCoins += treasure.prize;
             this.rewardMessage = `Found the treasure! +${treasure.prize} coins!`;
             this.rewardMessageTimer = 2;
-            // Return to playing after a short delay
+            // Auto-save after finding treasure
+            this.saveGame();
+            // Return to playing after celebration
             setTimeout(() => {
                 this.miniGame.treasure.active = false;
                 this.state = GameState.PLAYING;
-            }, 1500);
+            }, 2000);
         } else if (distance < 80) {
             treasure.hintText = "🔥 BURNING HOT! 🔥";
         } else if (distance < 150) {

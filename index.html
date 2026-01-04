@@ -440,6 +440,9 @@
             <p class="start-subtitle">Choose how to enter the town</p>
 
             <div class="auth-buttons">
+                <button class="btn btn-primary" id="btn-continue-save" style="display: none;">
+                    <span>Continue Save</span>
+                </button>
                 <button class="btn btn-primary" id="btn-play-guest">
                     <span>Play as Guest</span>
                 </button>
@@ -549,6 +552,23 @@
         const playerName = document.getElementById('player-name');
         const menuToggle = document.getElementById('menu-toggle');
         const menu = document.getElementById('menu');
+
+        // Check for existing save and show continue button
+        const continueBtn = document.getElementById('btn-continue-save');
+        if (game.hasSavedGame()) {
+            continueBtn.style.display = 'flex';
+        }
+
+        // Continue from save
+        continueBtn.addEventListener('click', async () => {
+            const player = await nostr.ensurePlayer();
+            playerName.textContent = player.shortNpub;
+            // Load save data and start directly (skip filling selection)
+            game.loadAndStart();
+            startScreen.classList.add('hidden');
+            playerInfo.classList.add('visible');
+            menuToggle.classList.add('visible');
+        });
 
         // Auth buttons
         document.getElementById('btn-play-guest').addEventListener('click', async () => {

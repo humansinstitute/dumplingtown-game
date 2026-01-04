@@ -312,67 +312,157 @@ export class Renderer {
         const y = (house.y - camera.y) * s;
         const filling = house.fillingData;
 
-        // Shadow (closer to house base)
+        // Determine number of basket levels (1-3) based on house position for variety
+        const levelSeed = (Math.abs(house.x) + Math.abs(house.y)) % 100;
+        const levels = levelSeed < 33 ? 1 : levelSeed < 66 ? 2 : 3;
+
+        const basketWidth = 56 * s;
+        const basketHeight = 18 * s;
+        const centerX = x + 32 * s;
+        const baseY = y + 55 * s;
+
+        // Shadow
         this.ctx.fillStyle = this.colors.shadow;
         this.ctx.beginPath();
-        this.ctx.ellipse(x + 32 * s, y + 52 * s, 26 * s, 6 * s, 0, 0, Math.PI * 2);
+        this.ctx.ellipse(centerX, baseY + 4 * s, 28 * s, 7 * s, 0, 0, Math.PI * 2);
         this.ctx.fill();
 
-        // House body (dumpling-shaped!)
-        this.ctx.fillStyle = '#fff8f0';
-        this.ctx.beginPath();
-        this.ctx.moveTo(x + 8 * s, y + 50 * s);
-        this.ctx.quadraticCurveTo(x + 8 * s, y + 20 * s, x + 32 * s, y + 15 * s);
-        this.ctx.quadraticCurveTo(x + 56 * s, y + 20 * s, x + 56 * s, y + 50 * s);
-        this.ctx.lineTo(x + 8 * s, y + 50 * s);
-        this.ctx.fill();
+        // Draw stacked basket levels from bottom to top
+        for (let level = 0; level < levels; level++) {
+            const levelY = baseY - (level * basketHeight);
 
-        // Pleats on top (dumpling style)
-        this.ctx.strokeStyle = filling.accent;
-        this.ctx.lineWidth = 2 * s;
-        for (let i = 0; i < 5; i++) {
-            const px = x + (16 + i * 8) * s;
+            // Basket body (bamboo color)
+            this.ctx.fillStyle = '#d4a574';
             this.ctx.beginPath();
-            this.ctx.moveTo(px, y + 20 * s);
-            this.ctx.quadraticCurveTo(px + 2 * s, y + 25 * s, px, y + 30 * s);
+            this.ctx.ellipse(centerX, levelY, 28 * s, 8 * s, 0, 0, Math.PI * 2);
+            this.ctx.fill();
+
+            // Basket side
+            this.ctx.fillStyle = '#c49464';
+            this.ctx.fillRect(centerX - 28 * s, levelY - basketHeight + 8 * s, 56 * s, basketHeight);
+
+            // Top rim of basket
+            this.ctx.fillStyle = '#d4a574';
+            this.ctx.beginPath();
+            this.ctx.ellipse(centerX, levelY - basketHeight + 8 * s, 28 * s, 8 * s, 0, 0, Math.PI * 2);
+            this.ctx.fill();
+
+            // Bamboo weave pattern (horizontal lines)
+            this.ctx.strokeStyle = '#a67c52';
+            this.ctx.lineWidth = 1 * s;
+            for (let i = 1; i < 4; i++) {
+                const lineY = levelY - basketHeight + 8 * s + (i * 4 * s);
+                this.ctx.beginPath();
+                this.ctx.moveTo(centerX - 26 * s, lineY);
+                this.ctx.lineTo(centerX + 26 * s, lineY);
+                this.ctx.stroke();
+            }
+
+            // Vertical weave lines
+            for (let i = -3; i <= 3; i++) {
+                const lineX = centerX + (i * 8 * s);
+                this.ctx.beginPath();
+                this.ctx.moveTo(lineX, levelY - basketHeight + 12 * s);
+                this.ctx.lineTo(lineX, levelY - 2 * s);
+                this.ctx.stroke();
+            }
+
+            // Door on bottom level only
+            if (level === 0) {
+                // Door frame (darker bamboo)
+                this.ctx.fillStyle = '#8b6914';
+                this.ctx.beginPath();
+                this.ctx.ellipse(centerX, levelY - 6 * s, 10 * s, 12 * s, 0, 0, Math.PI);
+                this.ctx.fill();
+
+                // Door interior (owner's color)
+                this.ctx.fillStyle = filling.color;
+                this.ctx.beginPath();
+                this.ctx.ellipse(centerX, levelY - 6 * s, 7 * s, 9 * s, 0, 0, Math.PI);
+                this.ctx.fill();
+
+                // Door handle
+                this.ctx.fillStyle = filling.accent;
+                this.ctx.beginPath();
+                this.ctx.arc(centerX + 4 * s, levelY - 8 * s, 2 * s, 0, Math.PI * 2);
+                this.ctx.fill();
+            }
+
+            // Windows on each level (small round windows)
+            this.ctx.fillStyle = '#87ceeb';
+            this.ctx.beginPath();
+            this.ctx.arc(centerX - 16 * s, levelY - 8 * s, 5 * s, 0, Math.PI * 2);
+            this.ctx.fill();
+            this.ctx.beginPath();
+            this.ctx.arc(centerX + 16 * s, levelY - 8 * s, 5 * s, 0, Math.PI * 2);
+            this.ctx.fill();
+
+            // Window frames
+            this.ctx.strokeStyle = '#8b6914';
+            this.ctx.lineWidth = 1.5 * s;
+            this.ctx.beginPath();
+            this.ctx.arc(centerX - 16 * s, levelY - 8 * s, 5 * s, 0, Math.PI * 2);
+            this.ctx.stroke();
+            this.ctx.beginPath();
+            this.ctx.arc(centerX + 16 * s, levelY - 8 * s, 5 * s, 0, Math.PI * 2);
+            this.ctx.stroke();
+
+            // Window shine
+            this.ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            this.ctx.beginPath();
+            this.ctx.arc(centerX - 18 * s, levelY - 10 * s, 2 * s, 0, Math.PI * 2);
+            this.ctx.fill();
+            this.ctx.beginPath();
+            this.ctx.arc(centerX + 14 * s, levelY - 10 * s, 2 * s, 0, Math.PI * 2);
+            this.ctx.fill();
+        }
+
+        // Lid on top
+        const lidY = baseY - (levels * basketHeight);
+        this.ctx.fillStyle = '#d4a574';
+        this.ctx.beginPath();
+        this.ctx.ellipse(centerX, lidY, 30 * s, 9 * s, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Lid dome
+        this.ctx.fillStyle = '#c49464';
+        this.ctx.beginPath();
+        this.ctx.ellipse(centerX, lidY - 6 * s, 24 * s, 8 * s, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Lid handle (small knob)
+        this.ctx.fillStyle = '#8b6914';
+        this.ctx.beginPath();
+        this.ctx.ellipse(centerX, lidY - 12 * s, 6 * s, 4 * s, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Lid weave pattern
+        this.ctx.strokeStyle = '#a67c52';
+        this.ctx.lineWidth = 1 * s;
+        for (let i = -2; i <= 2; i++) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(centerX + (i * 8 * s), lidY - 10 * s);
+            this.ctx.lineTo(centerX + (i * 10 * s), lidY + 4 * s);
             this.ctx.stroke();
         }
 
-        // Door
-        this.ctx.fillStyle = filling.color;
-        this.ctx.beginPath();
-        this.ctx.ellipse(x + 32 * s, y + 45 * s, 8 * s, 10 * s, 0, 0, Math.PI * 2);
-        this.ctx.fill();
+        // Steam animation rising from lid
+        const time = Date.now() / 200;
+        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
 
-        // Door detail
-        this.ctx.fillStyle = filling.accent;
-        this.ctx.beginPath();
-        this.ctx.arc(x + 35 * s, y + 44 * s, 2 * s, 0, Math.PI * 2);
-        this.ctx.fill();
+        // Multiple steam puffs at different phases
+        for (let i = 0; i < 3; i++) {
+            const phase = time + i * 2;
+            const steamY = lidY - 15 * s - ((phase % 4) * 6 * s);
+            const steamX = centerX + Math.sin(phase) * 4 * s + (i - 1) * 8 * s;
+            const steamSize = (3 - (phase % 4) * 0.5) * s;
+            const steamAlpha = 0.7 - (phase % 4) * 0.15;
 
-        // Windows
-        this.ctx.fillStyle = '#87ceeb';
-        this.ctx.fillRect(x + 15 * s, y + 30 * s, 8 * s, 8 * s);
-        this.ctx.fillRect(x + 41 * s, y + 30 * s, 8 * s, 8 * s);
-
-        // Window shine
-        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-        this.ctx.fillRect(x + 16 * s, y + 31 * s, 3 * s, 3 * s);
-        this.ctx.fillRect(x + 42 * s, y + 31 * s, 3 * s, 3 * s);
-
-        // Chimney with steam
-        this.ctx.fillStyle = '#8b6914';
-        this.ctx.fillRect(x + 45 * s, y + 8 * s, 6 * s, 12 * s);
-
-        // Steam animation
-        const steamOffset = Math.sin(Date.now() / 300) * 2 * s;
-        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-        this.ctx.beginPath();
-        this.ctx.arc(x + 48 * s, y + 4 * s + steamOffset, 3 * s, 0, Math.PI * 2);
-        this.ctx.fill();
-        this.ctx.beginPath();
-        this.ctx.arc(x + 50 * s, y - 2 * s + steamOffset * 1.2, 2 * s, 0, Math.PI * 2);
-        this.ctx.fill();
+            this.ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0, steamAlpha)})`;
+            this.ctx.beginPath();
+            this.ctx.arc(steamX, steamY, Math.max(1, steamSize), 0, Math.PI * 2);
+            this.ctx.fill();
+        }
     }
 
     drawDumpling(entity, camera, equippedItems = null) {

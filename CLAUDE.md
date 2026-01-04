@@ -2,6 +2,33 @@
 
 A cute Japanese-themed life simulation game built with vanilla JavaScript and HTML5 Canvas.
 
+## Development Guidelines
+
+### Commit Practices
+- Always commit changes as you go to create well-described rollback points
+- Never push to remote - the user controls when to push
+- Write clear, descriptive commit messages without self-attribution
+
+### Code Quality
+- Always reflect on and check your work before considering a task complete
+- Test changes mentally or by tracing logic to catch issues early
+
+### File Size & Structure
+- Keep files under 500-850 lines of code
+- Create utilities and helper functions for common/repeated code
+- Extract shared logic into separate modules when files grow large
+
+### Code Organization
+- Maintain best practice code structure for easy readability
+- Group related functions together
+- Use clear, descriptive naming for functions and variables
+- Add comments for complex logic, but prefer self-documenting code
+
+### DRY Principles
+- Don't write the same interface or function multiple times
+- Create common reusable components for repeated patterns
+- If you find yourself copying code, extract it into a shared utility
+
 ## Running the Game
 
 Open `index.html` in a browser, or use a local server:

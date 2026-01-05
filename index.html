@@ -354,6 +354,20 @@
             box-shadow: 0 2px 0 #e89ca8;
         }
 
+        .action-btn.exit-btn {
+            background: #8b6914;
+            box-shadow: 0 4px 0 #6b5010;
+            display: none;
+        }
+
+        .action-btn.exit-btn:active {
+            box-shadow: 0 2px 0 #6b5010;
+        }
+
+        .action-btn.exit-btn.visible {
+            display: block;
+        }
+
         /* Instructions */
         .instructions {
             margin-top: 1.5rem;
@@ -513,6 +527,7 @@
             <div class="d-btn empty"></div>
         </div>
         <div class="action-buttons">
+            <button class="action-btn exit-btn" id="btn-exit">EXIT</button>
             <button class="action-btn" id="btn-interact">ACT</button>
         </div>
     </div>
@@ -650,6 +665,23 @@
             e.preventDefault();
             game.interact();
         });
+
+        // Exit button for mobile (exits buildings)
+        const exitBtn = document.getElementById('btn-exit');
+        exitBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            game.exitBuilding();
+        });
+        exitBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            game.exitBuilding();
+        });
+
+        // Show/hide exit button based on game state
+        setInterval(() => {
+            const isInside = game.state === 'inside_building' || game.state === 'shopping';
+            exitBtn.classList.toggle('visible', isInside);
+        }, 100);
 
         // Keyboard input
         document.addEventListener('keydown', (e) => game.handleKeyDown(e));

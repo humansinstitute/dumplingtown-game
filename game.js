@@ -1694,6 +1694,32 @@ export class Game {
     }
 
     setMobileInput(direction, pressed) {
+        // Handle dialogue choice navigation
+        if (pressed && this.state === GameState.DIALOGUE && this.currentDialogue?.choices) {
+            const choices = this.currentDialogue.choices;
+            if (direction === 'up') {
+                this.selectedDialogueChoice = Math.max(0, this.selectedDialogueChoice - 1);
+                return;
+            }
+            if (direction === 'down') {
+                this.selectedDialogueChoice = Math.min(choices.length - 1, this.selectedDialogueChoice + 1);
+                return;
+            }
+        }
+
+        // Handle shop navigation
+        if (pressed && this.state === GameState.SHOPPING) {
+            if (direction === 'up') {
+                this.selectedShopItem = Math.max(0, this.selectedShopItem - 1);
+                return;
+            }
+            if (direction === 'down') {
+                this.selectedShopItem = Math.min(this.shopItems.length - 1, this.selectedShopItem + 1);
+                return;
+            }
+        }
+
+        // Default: set movement keys
         if (this.keys.hasOwnProperty(direction)) {
             this.keys[direction] = pressed;
         }

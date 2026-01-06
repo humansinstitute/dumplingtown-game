@@ -43,6 +43,7 @@ export class Game {
             right: false,
             interact: false
         };
+        this.tapTarget = null; // For tap-to-move
 
         // Camera
         this.camera = { x: 0, y: 0 };
@@ -737,10 +738,32 @@ export class Game {
             if (this.keys.left) dx = -1;
             if (this.keys.right) dx = 1;
 
+            // Tap-to-move: if no keyboard input and we have a tap target
+            if (dx === 0 && dy === 0 && this.tapTarget) {
+                const targetDx = this.tapTarget.x - (this.player.x + this.player.width / 2);
+                const targetDy = this.tapTarget.y - (this.player.y + this.player.height / 2);
+                const distance = Math.sqrt(targetDx * targetDx + targetDy * targetDy);
+
+                if (distance < 10) {
+                    // Reached target, clear it
+                    this.tapTarget = null;
+                } else {
+                    // Move toward target
+                    dx = targetDx / distance;
+                    dy = targetDy / distance;
+                }
+            }
+
+            // Clear tap target if using keyboard
+            if (this.keys.up || this.keys.down || this.keys.left || this.keys.right) {
+                this.tapTarget = null;
+            }
+
             // Normalize diagonal movement
             if (dx !== 0 && dy !== 0) {
-                dx *= 0.707;
-                dy *= 0.707;
+                const len = Math.sqrt(dx * dx + dy * dy);
+                dx /= len;
+                dy /= len;
             }
 
             // Try to move
@@ -1727,6 +1750,127 @@ export class Game {
         // Default: set movement keys
         if (this.keys.hasOwnProperty(direction)) {
             this.keys[direction] = pressed;
+        }
+    }
+
+    handleTap(x, y) {
+        // Route tap based on game state
+        if (this.state === GameState.PLAYING) {
+            this.handleWorldTap(x, y);
+        } else if (this.state === GameState.DIALOGUE) {
+            this.handleDialogueTap(x, y);
+        } else if (this.state === GameState.SHOPPING) {
+            this.handleShopTap(x, y);
+        } else if (this.state === GameState.MINIGAME_RPS) {
+            this.handleRPSTap(x, y);
+        } else if (this.state === GameState.MINIGAME_RHYTHM) {
+            this.handleRhythmTap(x, y);
+        }
+    }
+
+    handleWorldTap(x, y) {
+        if (!this.player) return;
+
+        // Convert screen coordinates to world coordinates
+        const worldX = x + this.camera.x;
+        const worldY = y + this.camera.y;
+
+        // Set target position for player to move toward
+        this.tapTarget = { x: worldX, y: worldY };
+    }
+
+    handleDialogueTap(x, y) {
+        if (!this.currentDialogue?.choices) {
+            // No choices - tap advances dialogue
+            this.advanceDialogue();
+            return;
+        }
+
+        // Calculate dialogue box layout (must match renderer)
+        const choices = this.currentDialogue.choices;
+        const boxX = 30;
+        const boxWidth = this.viewWidth - 60;
+
+        // Estimate text height (simplified - assume 2 lines max for tap purposes)
+        const textHeight = 48;
+        const baseHeight = 60 + textHeight;
+        const choiceHeight = choices.length * 35 + 20;
+        const boxHeight = baseHeight + choiceHeight;
+        const boxY = this.viewHeight - boxHeight - 30;
+        const choiceStartY = boxY + 50 + textHeight;
+
+        // Check if tap is on a choice
+        for (let i = 0; i < choices.length; i++) {
+            const choiceY = choiceStartY + i * 35;
+            if (x >= boxX + 25 && x <= boxX + boxWidth - 25 &&
+                y >= choiceY - 5 && y <= choiceY + 25) {
+                this.selectDialogueChoice(i);
+                return;
+            }
+        }
+    }
+
+    handleShopTap(x, y) {
+        // Shop items start at y=110, each item is 70px tall
+        const startY = 110;
+        const itemHeight = 70;
+
+        for (let i = 0; i < this.shopItems.length; i++) {
+            const itemY = startY + i * itemHeight;
+            if (y >= itemY && y <= itemY + itemHeight) {
+                if (this.selectedShopItem === i) {
+                    // Double tap to buy
+                    this.buySelectedItem();
+                } else {
+                    // First tap to select
+                    this.selectedShopItem = i;
+                }
+                return;
+            }
+        }
+    }
+
+    handleRPSTap(x, y) {
+        const rps = this.miniGame.rps;
+        if (rps.phase !== 'choosing') return;
+
+        const centerY = this.viewHeight / 2;
+        const options = ['rock', 'paper', 'scissors'];
+
+        for (let i = 0; i < 3; i++) {
+            const optX = this.viewWidth / 2 + (i - 1) * 120;
+            // Check if tap is within option box (90x100)
+            if (x >= optX - 45 && x <= optX + 45 &&
+                y >= centerY - 30 && y <= centerY + 70) {
+                this.handleRPSInput(options[i]);
+                return;
+            }
+        }
+    }
+
+    handleRhythmTap(x, y) {
+        const rhythm = this.miniGame.rhythm;
+
+        // Tap anywhere to start if ready
+        if (rhythm.phase === 'ready') {
+            rhythm.phase = 'playing';
+            return;
+        }
+
+        if (rhythm.phase !== 'playing') return;
+
+        // Check which lane was tapped (4 columns)
+        const laneWidth = 80;
+        const startX = this.viewWidth / 2 - (laneWidth * 2);
+        const laneKeys = ['a', 's', 'd', 'f'];
+
+        for (let i = 0; i < 4; i++) {
+            const laneStart = startX + i * laneWidth;
+            const laneEnd = laneStart + laneWidth;
+            if (x >= laneStart && x <= laneEnd) {
+                this.handleRhythmInput(laneKeys[i]);
+                return;
+            }
         }
     }
 

@@ -681,6 +681,22 @@
             exitBtn.classList.toggle('visible', isInside);
         }, 100);
 
+        // Tap/click input for mobile
+        canvas.addEventListener('touchstart', (e) => {
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const x = touch.clientX - rect.left;
+            const y = touch.clientY - rect.top;
+            game.handleTap(x, y);
+        });
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            game.handleTap(x, y);
+        });
+
         // Keyboard input
         document.addEventListener('keydown', (e) => game.handleKeyDown(e));
         document.addEventListener('keyup', (e) => game.handleKeyUp(e));

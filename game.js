@@ -905,8 +905,13 @@ export class Game {
 
     interact() {
         if (this.state === GameState.DIALOGUE) {
-            // Advance dialogue
-            this.advanceDialogue();
+            // If dialogue has choices, select the current one
+            if (this.currentDialogue?.choices) {
+                this.selectDialogueChoice(this.selectedDialogueChoice);
+            } else {
+                // Advance dialogue
+                this.advanceDialogue();
+            }
             return;
         }
 

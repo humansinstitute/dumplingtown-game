@@ -43,6 +43,31 @@ export class Renderer {
         this.ctx = this.canvas.getContext('2d');
     }
 
+    // Word wrap helper - splits text into lines that fit within maxWidth
+    wrapText(text, maxWidth) {
+        const words = text.split(' ');
+        const lines = [];
+        let currentLine = '';
+
+        for (const word of words) {
+            const testLine = currentLine ? currentLine + ' ' + word : word;
+            const metrics = this.ctx.measureText(testLine);
+
+            if (metrics.width > maxWidth && currentLine) {
+                lines.push(currentLine);
+                currentLine = word;
+            } else {
+                currentLine = testLine;
+            }
+        }
+
+        if (currentLine) {
+            lines.push(currentLine);
+        }
+
+        return lines;
+    }
+
     clear() {
         // Fill with grass color
         this.ctx.fillStyle = this.colors.grass;
@@ -1386,13 +1411,22 @@ export class Renderer {
     }
 
     drawDialogue(name, text, choices = null, selectedChoice = 0) {
-        // Calculate box height based on whether we have choices
-        const baseHeight = 100;
+        const boxX = 30;
+        const boxWidth = this.viewWidth - 60;
+        const textPadding = 30;
+        const maxTextWidth = boxWidth - textPadding * 2;
+
+        // Set font before measuring text
+        this.ctx.font = '18px "M PLUS Rounded 1c", sans-serif';
+        const wrappedLines = this.wrapText(text, maxTextWidth);
+        const lineHeight = 24;
+        const textHeight = wrappedLines.length * lineHeight;
+
+        // Calculate box height based on text lines and choices
+        const baseHeight = 60 + textHeight;
         const choiceHeight = choices ? choices.length * 35 + 20 : 0;
         const boxHeight = baseHeight + choiceHeight;
         const boxY = this.viewHeight - boxHeight - 30;
-        const boxX = 30;
-        const boxWidth = this.viewWidth - 60;
 
         // Background
         this.ctx.fillStyle = 'rgba(255, 248, 240, 0.95)';
@@ -1417,14 +1451,16 @@ export class Renderer {
         this.ctx.fillText(name, boxX + 80, boxY + 6);
         this.ctx.textAlign = 'left';
 
-        // Dialogue text
+        // Dialogue text (word wrapped)
         this.ctx.fillStyle = '#5d4037';
-        this.ctx.font = '20px "M PLUS Rounded 1c", sans-serif';
-        this.ctx.fillText(text, boxX + 30, boxY + 50);
+        this.ctx.font = '18px "M PLUS Rounded 1c", sans-serif';
+        for (let i = 0; i < wrappedLines.length; i++) {
+            this.ctx.fillText(wrappedLines[i], boxX + textPadding, boxY + 45 + i * lineHeight);
+        }
 
         if (choices && choices.length > 0) {
-            // Draw choices
-            const choiceStartY = boxY + 80;
+            // Draw choices (position based on text height)
+            const choiceStartY = boxY + 50 + textHeight;
 
             for (let i = 0; i < choices.length; i++) {
                 const choiceY = choiceStartY + i * 35;

@@ -8,6 +8,7 @@ import { Player, NPC } from './entities.js';
 import { World } from './world.js';
 import * as MiniGames from './minigames.js';
 import { GameTime } from './schedule.js';
+import { createKidNpcData, createKidNpcs } from './kidNpcs.js';
 
 export const GameState = {
     LOADING: 'loading',
@@ -36,6 +37,7 @@ export class Game {
         this.player = null;
         this.world = new World();
         this.npcs = [];
+        this.kidNpcs = []; // Kid NPCs for school
 
         // Input state
         this.keys = {
@@ -398,6 +400,14 @@ export class Game {
 
             return npc;
         });
+
+        // Create kid NPCs for school
+        const worldCenter = { x: cx, y: cy };
+        const kidData = createKidNpcData(worldCenter);
+        this.kidNpcs = createKidNpcs(NPC, kidData);
+
+        // Add kids to main NPC list so they're updated and rendered
+        this.npcs = [...this.npcs, ...this.kidNpcs];
     }
 
     setPlayerFilling(filling) {

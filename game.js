@@ -6,6 +6,7 @@
 import { Renderer } from './renderer.js';
 import { Player, NPC } from './entities.js';
 import { World } from './world.js';
+import * as MiniGames from './minigames.js';
 
 export const GameState = {
     LOADING: 'loading',
@@ -99,51 +100,8 @@ export class Game {
             ichigoFeedback: 'none'    // Ichigo -> Tako-san for joke feedback
         };
 
-        // Mini-game states
-        this.miniGame = {
-            // Rock Paper Scissors
-            rps: {
-                playerChoice: null,
-                npcChoice: null,
-                playerScore: 0,
-                npcScore: 0,
-                round: 1,
-                phase: 'choosing', // choosing, reveal, result
-                result: null,
-                timer: 0
-            },
-            // Rhythm Cooking
-            rhythm: {
-                notes: [],          // { key, time, hit }
-                currentTime: 0,
-                score: 0,
-                combo: 0,
-                maxCombo: 0,
-                phase: 'ready',     // ready, playing, results
-                songLength: 8000,   // 8 seconds
-                lastSpawn: 0,
-                hitFeedback: null,
-                hitFeedbackTimer: 0
-            },
-            // Fishing
-            fishing: {
-                phase: 'casting',   // casting, waiting, biting, reeling, caught, failed
-                timer: 0,
-                biteTime: 0,
-                reelProgress: 0,
-                fishType: null,
-                catchWindow: 0
-            },
-            // Treasure Hunt
-            treasure: {
-                active: false,
-                targetX: 0,
-                targetY: 0,
-                hintText: '',
-                prize: 0,
-                found: false
-            }
-        };
+        // Mini-game states (initialized from minigames.js)
+        this.miniGame = MiniGames.createMiniGameState();
 
         // Animation
         this.lastTime = 0;
@@ -664,21 +622,21 @@ export class Game {
             return; // Don't update movement during dialogue, shopping, or inventory
         }
 
-        // Update mini-games
+        // Update mini-games (using minigames.js module)
         if (this.state === GameState.MINIGAME_RPS) {
-            this.updateRPS(deltaTime);
+            MiniGames.updateRPS(this, deltaTime);
             return;
         }
         if (this.state === GameState.MINIGAME_RHYTHM) {
-            this.updateRhythm(deltaTime);
+            MiniGames.updateRhythm(this, deltaTime);
             return;
         }
         if (this.state === GameState.MINIGAME_FISHING) {
-            this.updateFishing(deltaTime);
+            MiniGames.updateFishing(this, deltaTime);
             return;
         }
         if (this.state === GameState.MINIGAME_TREASURE) {
-            this.updateTreasureHunt(deltaTime);
+            MiniGames.updateTreasureHunt(this, deltaTime);
             // Don't return - allow normal movement updates below
         }
 
@@ -1008,7 +966,7 @@ export class Game {
         const interaction = this.world.checkInteraction(this.player.x, this.player.y);
         if (interaction) {
             if (interaction.type === 'fishing_spot') {
-                this.startFishing();
+                MiniGames.startFishing(this);
                 return;
             }
             this.showNotification(interaction.message);
@@ -1297,21 +1255,21 @@ export class Game {
             this.saveGame();
         }
 
-        // Check for mini-game trigger
+        // Check for mini-game trigger (using minigames.js module)
         if (node.startMiniGame) {
             this.endDialogue();
             switch (node.startMiniGame) {
                 case 'rps':
-                    this.startRPS();
+                    MiniGames.startRPS(this);
                     break;
                 case 'rhythm':
-                    this.startRhythm();
+                    MiniGames.startRhythm(this);
                     break;
                 case 'fishing':
-                    this.startFishing();
+                    MiniGames.startFishing(this);
                     break;
                 case 'treasure':
-                    this.startTreasureHunt();
+                    MiniGames.startTreasureHunt(this);
                     break;
             }
             return;
@@ -1374,22 +1332,22 @@ export class Game {
 
     // Input handling
     handleKeyDown(e) {
-        // Handle mini-game states
+        // Handle mini-game states (using minigames.js module)
         if (this.state === GameState.MINIGAME_RPS) {
             switch (e.key.toLowerCase()) {
                 case '1':
                 case 'a':
-                    this.handleRPSInput('rock');
+                    MiniGames.handleRPSInput(this, 'rock');
                     e.preventDefault();
                     break;
                 case '2':
                 case 's':
-                    this.handleRPSInput('paper');
+                    MiniGames.handleRPSInput(this, 'paper');
                     e.preventDefault();
                     break;
                 case '3':
                 case 'd':
-                    this.handleRPSInput('scissors');
+                    MiniGames.handleRPSInput(this, 'scissors');
                     e.preventDefault();
                     break;
                 case 'escape':
@@ -1403,11 +1361,11 @@ export class Game {
         if (this.state === GameState.MINIGAME_RHYTHM) {
             const key = e.key.toLowerCase();
             if (['a', 's', 'd', 'f'].includes(key)) {
-                this.handleRhythmInput(key);
+                MiniGames.handleRhythmInput(this, key);
                 e.preventDefault();
             } else if (key === ' ' || key === 'enter') {
                 if (this.miniGame.rhythm.phase === 'ready') {
-                    this.handleRhythmInput(key);
+                    MiniGames.handleRhythmInput(this, key);
                     e.preventDefault();
                 }
             } else if (key === 'escape') {
@@ -1419,7 +1377,7 @@ export class Game {
 
         if (this.state === GameState.MINIGAME_FISHING) {
             if (e.key === ' ' || e.key.toLowerCase() === 'e') {
-                this.handleFishingInput();
+                MiniGames.handleFishingInput(this);
                 e.preventDefault();
             } else if (e.key.toLowerCase() === 'escape') {
                 this.state = GameState.PLAYING;
@@ -1431,7 +1389,7 @@ export class Game {
         if (this.state === GameState.MINIGAME_TREASURE) {
             // Movement is handled normally, but ESC exits
             if (e.key.toLowerCase() === 'escape') {
-                this.exitTreasureHunt();
+                MiniGames.exitTreasureHunt(this);
                 e.preventDefault();
                 return;
             }
@@ -1762,9 +1720,9 @@ export class Game {
         } else if (this.state === GameState.SHOPPING) {
             this.handleShopTap(x, y);
         } else if (this.state === GameState.MINIGAME_RPS) {
-            this.handleRPSTap(x, y);
+            MiniGames.handleRPSTap(this, x, y);
         } else if (this.state === GameState.MINIGAME_RHYTHM) {
-            this.handleRhythmTap(x, y);
+            MiniGames.handleRhythmTap(this, x, y);
         }
     }
 
@@ -1833,50 +1791,6 @@ export class Game {
         }
     }
 
-    handleRPSTap(x, y) {
-        const rps = this.miniGame.rps;
-        if (rps.phase !== 'choosing') return;
-
-        const centerY = this.viewHeight / 2;
-        const options = ['rock', 'paper', 'scissors'];
-
-        for (let i = 0; i < 3; i++) {
-            const optX = this.viewWidth / 2 + (i - 1) * 120;
-            // Check if tap is within option box (90x100)
-            if (x >= optX - 45 && x <= optX + 45 &&
-                y >= centerY - 30 && y <= centerY + 70) {
-                this.handleRPSInput(options[i]);
-                return;
-            }
-        }
-    }
-
-    handleRhythmTap(x, y) {
-        const rhythm = this.miniGame.rhythm;
-
-        // Tap anywhere to start if ready
-        if (rhythm.phase === 'ready') {
-            rhythm.phase = 'playing';
-            return;
-        }
-
-        if (rhythm.phase !== 'playing') return;
-
-        // Check which lane was tapped (4 columns)
-        const laneWidth = 80;
-        const startX = this.viewWidth / 2 - (laneWidth * 2);
-        const laneKeys = ['a', 's', 'd', 'f'];
-
-        for (let i = 0; i < 4; i++) {
-            const laneStart = startX + i * laneWidth;
-            const laneEnd = laneStart + laneWidth;
-            if (x >= laneStart && x <= laneEnd) {
-                this.handleRhythmInput(laneKeys[i]);
-                return;
-            }
-        }
-    }
-
     togglePause() {
         if (this.state === GameState.PLAYING) {
             this.pause();
@@ -1897,367 +1811,4 @@ export class Game {
         }
     }
 
-    // ============================================
-    // MINI-GAMES
-    // ============================================
-
-    // --- ROCK PAPER SCISSORS ---
-    startRPS() {
-        this.miniGame.rps = {
-            playerChoice: null,
-            npcChoice: null,
-            playerScore: 0,
-            npcScore: 0,
-            round: 1,
-            phase: 'choosing',
-            result: null,
-            timer: 0
-        };
-        this.state = GameState.MINIGAME_RPS;
-    }
-
-    updateRPS(deltaTime) {
-        const rps = this.miniGame.rps;
-
-        if (rps.phase === 'reveal') {
-            rps.timer += deltaTime;
-            if (rps.timer > 1.5) {
-                rps.timer = 0;
-                // Check if game is over (best of 3)
-                if (rps.playerScore >= 2 || rps.npcScore >= 2) {
-                    rps.phase = 'gameover';
-                } else {
-                    rps.round++;
-                    rps.phase = 'choosing';
-                    rps.playerChoice = null;
-                    rps.npcChoice = null;
-                    rps.result = null;
-                }
-            }
-        } else if (rps.phase === 'gameover') {
-            rps.timer += deltaTime;
-            if (rps.timer > 2) {
-                // Give reward if player won
-                if (rps.playerScore > rps.npcScore) {
-                    this.playerCoins += 40;
-                    this.rewardMessage = "You won 40 coins!";
-                    this.rewardMessageTimer = 2;
-                    this.saveGame();
-                }
-                this.state = GameState.INSIDE_BUILDING;
-            }
-        }
-    }
-
-    handleRPSInput(choice) {
-        const rps = this.miniGame.rps;
-        if (rps.phase !== 'choosing') return;
-
-        rps.playerChoice = choice;
-        rps.npcChoice = ['rock', 'paper', 'scissors'][Math.floor(Math.random() * 3)];
-
-        // Determine winner
-        if (rps.playerChoice === rps.npcChoice) {
-            rps.result = 'tie';
-        } else if (
-            (rps.playerChoice === 'rock' && rps.npcChoice === 'scissors') ||
-            (rps.playerChoice === 'paper' && rps.npcChoice === 'rock') ||
-            (rps.playerChoice === 'scissors' && rps.npcChoice === 'paper')
-        ) {
-            rps.result = 'win';
-            rps.playerScore++;
-        } else {
-            rps.result = 'lose';
-            rps.npcScore++;
-        }
-
-        rps.phase = 'reveal';
-        rps.timer = 0;
-    }
-
-    // --- RHYTHM COOKING ---
-    startRhythm() {
-        this.miniGame.rhythm = {
-            notes: [],
-            currentTime: 0,
-            score: 0,
-            combo: 0,
-            maxCombo: 0,
-            phase: 'ready',
-            songLength: 10000,
-            lastSpawn: 0,
-            hitFeedback: null,
-            hitFeedbackTimer: 0
-        };
-        this.state = GameState.MINIGAME_RHYTHM;
-    }
-
-    updateRhythm(deltaTime) {
-        const rhythm = this.miniGame.rhythm;
-
-        // Update hit feedback timer
-        if (rhythm.hitFeedbackTimer > 0) {
-            rhythm.hitFeedbackTimer -= deltaTime;
-            if (rhythm.hitFeedbackTimer <= 0) {
-                rhythm.hitFeedback = null;
-            }
-        }
-
-        if (rhythm.phase === 'ready') {
-            // Waiting for player to start
-            return;
-        }
-
-        if (rhythm.phase === 'playing') {
-            rhythm.currentTime += deltaTime * 1000;
-
-            // Spawn notes at regular intervals
-            const spawnInterval = 600; // ms between notes
-            if (rhythm.currentTime - rhythm.lastSpawn > spawnInterval && rhythm.currentTime < rhythm.songLength - 1000) {
-                const keys = ['a', 's', 'd', 'f'];
-                rhythm.notes.push({
-                    key: keys[Math.floor(Math.random() * keys.length)],
-                    time: rhythm.currentTime + 2000, // 2 seconds to reach target
-                    hit: false,
-                    missed: false
-                });
-                rhythm.lastSpawn = rhythm.currentTime;
-            }
-
-            // Check for missed notes
-            for (const note of rhythm.notes) {
-                if (!note.hit && !note.missed && rhythm.currentTime > note.time + 200) {
-                    note.missed = true;
-                    rhythm.combo = 0;
-                    rhythm.hitFeedback = 'Miss!';
-                    rhythm.hitFeedbackTimer = 0.3;
-                }
-            }
-
-            // Remove old notes
-            rhythm.notes = rhythm.notes.filter(n => rhythm.currentTime < n.time + 500);
-
-            // Check if song is over
-            if (rhythm.currentTime >= rhythm.songLength && rhythm.notes.length === 0) {
-                rhythm.phase = 'results';
-            }
-        }
-
-        if (rhythm.phase === 'results') {
-            rhythm.timer = (rhythm.timer || 0) + deltaTime;
-            if (rhythm.timer > 3) {
-                // Calculate reward based on score
-                const reward = Math.floor(rhythm.score / 10) * 5 + 20;
-                this.playerCoins += reward;
-                this.rewardMessage = `Cooking complete! +${reward} coins!`;
-                this.rewardMessageTimer = 2;
-                this.saveGame();
-                this.state = GameState.INSIDE_BUILDING;
-            }
-        }
-    }
-
-    handleRhythmInput(key) {
-        const rhythm = this.miniGame.rhythm;
-
-        if (rhythm.phase === 'ready') {
-            rhythm.phase = 'playing';
-            return;
-        }
-
-        if (rhythm.phase !== 'playing') return;
-
-        // Check if key matches any note in the hit window
-        const hitWindow = 150; // ms tolerance
-        for (const note of rhythm.notes) {
-            if (note.hit || note.missed) continue;
-            if (note.key === key) {
-                const diff = Math.abs(rhythm.currentTime - note.time);
-                if (diff < hitWindow) {
-                    note.hit = true;
-                    rhythm.combo++;
-                    if (rhythm.combo > rhythm.maxCombo) {
-                        rhythm.maxCombo = rhythm.combo;
-                    }
-
-                    // Score based on timing
-                    if (diff < 50) {
-                        rhythm.score += 100 + (rhythm.combo * 10);
-                        rhythm.hitFeedback = 'Perfect!';
-                    } else if (diff < 100) {
-                        rhythm.score += 50 + (rhythm.combo * 5);
-                        rhythm.hitFeedback = 'Good!';
-                    } else {
-                        rhythm.score += 25;
-                        rhythm.hitFeedback = 'OK';
-                    }
-                    rhythm.hitFeedbackTimer = 0.3;
-                    return;
-                }
-            }
-        }
-    }
-
-    // --- FISHING ---
-    startFishing() {
-        this.miniGame.fishing = {
-            phase: 'casting',
-            timer: 0,
-            biteTime: 2 + Math.random() * 3, // 2-5 seconds wait
-            reelProgress: 0,
-            fishType: null,
-            catchWindow: 1.5
-        };
-        this.state = GameState.MINIGAME_FISHING;
-    }
-
-    updateFishing(deltaTime) {
-        const fish = this.miniGame.fishing;
-
-        if (fish.phase === 'casting') {
-            fish.timer += deltaTime;
-            if (fish.timer > 0.5) {
-                fish.phase = 'waiting';
-                fish.timer = 0;
-            }
-        }
-
-        if (fish.phase === 'waiting') {
-            fish.timer += deltaTime;
-            if (fish.timer >= fish.biteTime) {
-                fish.phase = 'biting';
-                fish.timer = 0;
-                // Determine fish type
-                const rand = Math.random();
-                if (rand < 0.5) {
-                    fish.fishType = { name: 'Small Carp', emoji: '🐟', value: 15 };
-                } else if (rand < 0.8) {
-                    fish.fishType = { name: 'Koi Fish', emoji: '🐠', value: 30 };
-                } else if (rand < 0.95) {
-                    fish.fishType = { name: 'Golden Fish', emoji: '🐡', value: 50 };
-                } else {
-                    fish.fishType = { name: 'Legendary Dumpling Fish', emoji: '🥟', value: 100 };
-                }
-            }
-        }
-
-        if (fish.phase === 'biting') {
-            fish.timer += deltaTime;
-            if (fish.timer > fish.catchWindow) {
-                fish.phase = 'escaped';
-                fish.timer = 0;
-            }
-        }
-
-        if (fish.phase === 'reeling') {
-            fish.timer += deltaTime;
-            fish.reelProgress -= deltaTime * 0.3; // Slowly loses progress
-            if (fish.reelProgress <= 0) fish.reelProgress = 0;
-            if (fish.reelProgress >= 1) {
-                fish.phase = 'caught';
-                fish.timer = 0;
-            }
-        }
-
-        if (fish.phase === 'caught') {
-            fish.timer += deltaTime;
-            if (fish.timer > 2) {
-                this.playerCoins += fish.fishType.value;
-                this.rewardMessage = `Caught ${fish.fishType.name}! +${fish.fishType.value} coins!`;
-                this.rewardMessageTimer = 2;
-                this.saveGame();
-                this.state = GameState.PLAYING;
-            }
-        }
-
-        if (fish.phase === 'escaped') {
-            fish.timer += deltaTime;
-            if (fish.timer > 1.5) {
-                this.state = GameState.PLAYING;
-            }
-        }
-    }
-
-    handleFishingInput() {
-        const fish = this.miniGame.fishing;
-
-        if (fish.phase === 'biting') {
-            fish.phase = 'reeling';
-            fish.timer = 0;
-            fish.reelProgress = 0.3;
-        } else if (fish.phase === 'reeling') {
-            fish.reelProgress += 0.15;
-        } else if (fish.phase === 'waiting') {
-            // Too early! Fish scared away
-            fish.phase = 'escaped';
-            fish.timer = 0;
-        }
-    }
-
-    // --- TREASURE HUNT ---
-    startTreasureHunt() {
-        // Pick random location in world
-        const margin = 100;
-        this.miniGame.treasure = {
-            active: true,
-            targetX: margin + Math.random() * (this.world.width - margin * 2),
-            targetY: margin + Math.random() * (this.world.height - margin * 2),
-            hintText: '',
-            prize: 50 + Math.floor(Math.random() * 50), // 50-100 coins
-            found: false
-        };
-        this.state = GameState.MINIGAME_TREASURE;
-    }
-
-    updateTreasureHunt(deltaTime) {
-        const treasure = this.miniGame.treasure;
-        if (!treasure.active) return;
-
-        // Update celebration timer if found
-        if (treasure.found) {
-            if (treasure.celebrationTimer > 0) {
-                treasure.celebrationTimer -= deltaTime;
-            }
-            return;
-        }
-
-        // Calculate distance to treasure
-        const dx = this.player.x - treasure.targetX;
-        const dy = this.player.y - treasure.targetY;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        // Update hint based on distance
-        if (distance < 30) {
-            treasure.hintText = "🔥 YOU FOUND IT! 🔥";
-            treasure.found = true;
-            treasure.celebrationTimer = 2; // 2 seconds of celebration
-            this.playerCoins += treasure.prize;
-            this.rewardMessage = `Found the treasure! +${treasure.prize} coins!`;
-            this.rewardMessageTimer = 2;
-            // Auto-save after finding treasure
-            this.saveGame();
-            // Return to playing after celebration
-            setTimeout(() => {
-                this.miniGame.treasure.active = false;
-                this.state = GameState.PLAYING;
-            }, 2000);
-        } else if (distance < 80) {
-            treasure.hintText = "🔥 BURNING HOT! 🔥";
-        } else if (distance < 150) {
-            treasure.hintText = "🌡️ Very Hot!";
-        } else if (distance < 250) {
-            treasure.hintText = "☀️ Warm~";
-        } else if (distance < 400) {
-            treasure.hintText = "😐 Lukewarm";
-        } else if (distance < 550) {
-            treasure.hintText = "❄️ Cold...";
-        } else {
-            treasure.hintText = "🥶 Freezing Cold!";
-        }
-    }
-
-    exitTreasureHunt() {
-        this.miniGame.treasure.active = false;
-        this.state = GameState.PLAYING;
-    }
 }

@@ -1769,6 +1769,9 @@ export class Game {
     }
 
     handleWorldTap(x, y) {
+        // Tap-to-move disabled for now
+        return;
+
         if (!this.player) return;
 
         // Convert screen coordinates to world coordinates

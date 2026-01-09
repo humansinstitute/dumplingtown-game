@@ -730,6 +730,11 @@ export class World {
         fishingSpot.interactive = true;
         decorations.push(fishingSpot);
 
+        // Boat dock on the east side (near river)
+        const dock = new Decoration(900, 370, 'dock');
+        dock.interactive = true;
+        decorations.push(dock);
+
         return decorations;
     }
 
@@ -854,6 +859,19 @@ export class World {
                     return {
                         type: 'fishing_spot',
                         message: 'Press E to fish! 🎣'
+                    };
+                }
+            }
+
+            if (deco.type === 'dock') {
+                const dx = playerX - (deco.x + 16);
+                const dy = playerY - (deco.y + 16);
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < 50) {
+                    return {
+                        type: 'dock',
+                        message: 'Press E to board boat to School Island! 🚢'
                     };
                 }
             }

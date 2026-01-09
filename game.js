@@ -9,6 +9,7 @@ import { World } from './world.js';
 import * as MiniGames from './minigames.js';
 import { GameTime } from './schedule.js';
 import { createKidNpcData, createKidNpcs } from './kidNpcs.js';
+import * as Boat from './boat.js';
 
 export const GameState = {
     LOADING: 'loading',
@@ -24,7 +25,9 @@ export const GameState = {
     MINIGAME_RPS: 'minigame_rps',           // Rock Paper Scissors
     MINIGAME_RHYTHM: 'minigame_rhythm',     // Rhythm Cooking
     MINIGAME_FISHING: 'minigame_fishing',   // Fishing
-    MINIGAME_TREASURE: 'minigame_treasure'  // Hot/Cold Treasure Hunt
+    MINIGAME_TREASURE: 'minigame_treasure', // Hot/Cold Treasure Hunt
+    // Boat ride
+    BOAT_RIDE: 'boat_ride'                  // Traveling to/from school island
 };
 
 export class Game {
@@ -38,6 +41,10 @@ export class Game {
         this.world = new World();
         this.npcs = [];
         this.kidNpcs = []; // Kid NPCs for school
+        this.boatRide = Boat.createBoatRideState();
+        this.boatPlayerPos = { x: 200, y: 200 };
+        this.currentMap = 'village'; // Track current map location
+        this.villageDock = { x: 900, y: 370 }; // Dock position for return
 
         // Input state
         this.keys = {
@@ -665,6 +672,12 @@ export class Game {
             // Don't return - allow normal movement updates below
         }
 
+        // Update boat ride
+        if (this.state === GameState.BOAT_RIDE) {
+            Boat.updateBoatRide(this, deltaTime);
+            return;
+        }
+
         // Update interior NPCs and player movement inside
         if (this.state === GameState.INSIDE_BUILDING) {
             for (const npc of this.interiorNpcs) {
@@ -831,6 +844,17 @@ export class Game {
                 this.gameTime.dayNumber
             );
             this.renderer.drawTreasureHunt(this.miniGame.treasure);
+            return;
+        }
+
+        // Render boat ride
+        if (this.state === GameState.BOAT_RIDE) {
+            this.renderer.drawBoatInterior(
+                this.boatRide,
+                this.boatPlayerPos,
+                this.player,
+                this.equippedItems
+            );
             return;
         }
 
@@ -1002,6 +1026,11 @@ export class Game {
         if (interaction) {
             if (interaction.type === 'fishing_spot') {
                 MiniGames.startFishing(this);
+                return;
+            }
+            if (interaction.type === 'dock') {
+                // Start boat ride to school island
+                Boat.startBoatRide(this, Boat.BoatDestination.SCHOOL_ISLAND);
                 return;
             }
             this.showNotification(interaction.message);

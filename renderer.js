@@ -219,6 +219,9 @@ export class Renderer {
             case 'fishing_spot':
                 this.drawFishingSpot(x, y, s);
                 break;
+            case 'dock':
+                this.drawDock(x, y, s);
+                break;
         }
     }
 
@@ -238,6 +241,41 @@ export class Renderer {
         this.ctx.font = `${8 * s}px sans-serif`;
         this.ctx.textAlign = 'center';
         this.ctx.fillText('🎣', x + 8 * s, y + 10 * s);
+        this.ctx.textAlign = 'left';
+    }
+
+    drawDock(x, y, s = 1) {
+        // Wooden dock platform
+        this.ctx.fillStyle = '#a67c4e';
+        this.ctx.fillRect(x, y + 10 * s, 40 * s, 30 * s);
+
+        // Dock planks (horizontal lines)
+        this.ctx.strokeStyle = '#8b6914';
+        this.ctx.lineWidth = s;
+        for (let i = 0; i < 4; i++) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(x, y + (15 + i * 8) * s);
+            this.ctx.lineTo(x + 40 * s, y + (15 + i * 8) * s);
+            this.ctx.stroke();
+        }
+
+        // Support posts
+        this.ctx.fillStyle = '#6b4e31';
+        this.ctx.fillRect(x + 2 * s, y + 38 * s, 6 * s, 8 * s);
+        this.ctx.fillRect(x + 32 * s, y + 38 * s, 6 * s, 8 * s);
+
+        // Sign post
+        this.ctx.fillRect(x + 15 * s, y, 4 * s, 12 * s);
+
+        // Sign
+        this.ctx.fillStyle = '#d4a574';
+        this.ctx.fillRect(x + 5 * s, y - 2 * s, 24 * s, 12 * s);
+        this.ctx.strokeRect(x + 5 * s, y - 2 * s, 24 * s, 12 * s);
+
+        // Boat emoji
+        this.ctx.font = `${10 * s}px sans-serif`;
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('🚢', x + 17 * s, y + 8 * s);
         this.ctx.textAlign = 'left';
     }
 
@@ -1993,5 +2031,218 @@ export class Renderer {
         this.ctx.fillText(`Prize: ${treasure.prize} coins | ESC to quit`, this.viewWidth / 2, this.viewHeight - 15);
 
         this.ctx.textAlign = 'left';
+    }
+
+    // ============================================
+    // BOAT INTERIOR RENDERING
+    // ============================================
+
+    drawBoatInterior(boatRide, playerPos, player, equippedItems = null) {
+        // Clear and fill with ocean background
+        this.ctx.fillStyle = '#1e90ff';
+        this.ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+        // Animated water waves
+        const waveOffset = boatRide.waterOffset || 0;
+        this.ctx.fillStyle = '#4169e1';
+        for (let i = 0; i < 6; i++) {
+            const waveY = 30 + i * 60 + Math.sin((waveOffset + i * 20) * 0.1) * 10;
+            this.ctx.beginPath();
+            this.ctx.moveTo(0, waveY);
+            for (let x = 0; x < this.viewWidth; x += 40) {
+                this.ctx.quadraticCurveTo(
+                    x + 20, waveY + 15,
+                    x + 40, waveY
+                );
+            }
+            this.ctx.lineTo(this.viewWidth, this.viewHeight);
+            this.ctx.lineTo(0, this.viewHeight);
+            this.ctx.fill();
+        }
+
+        // Boat interior frame
+        const boatX = (this.viewWidth - 420) / 2;
+        const boatY = 80;
+        const boatW = 420;
+        const boatH = 320;
+
+        // Boat hull (outer)
+        this.ctx.fillStyle = '#8b4513';
+        this.ctx.beginPath();
+        this.ctx.roundRect(boatX - 10, boatY - 10, boatW + 20, boatH + 20, 20);
+        this.ctx.fill();
+
+        // Boat deck (inner floor)
+        this.ctx.fillStyle = '#deb887';
+        this.ctx.beginPath();
+        this.ctx.roundRect(boatX, boatY, boatW, boatH, 15);
+        this.ctx.fill();
+
+        // Deck planks
+        this.ctx.strokeStyle = '#d2691e';
+        this.ctx.lineWidth = 1;
+        for (let i = 0; i < 8; i++) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(boatX, boatY + 40 + i * 40);
+            this.ctx.lineTo(boatX + boatW, boatY + 40 + i * 40);
+            this.ctx.stroke();
+        }
+
+        // Cabin area (top portion)
+        this.ctx.fillStyle = '#a0522d';
+        this.ctx.fillRect(boatX, boatY, boatW, 70);
+
+        // Windows in cabin
+        for (let i = 0; i < 4; i++) {
+            const winX = boatX + 50 + i * 90;
+            const winY = boatY + 15;
+
+            // Window frame
+            this.ctx.fillStyle = '#654321';
+            this.ctx.fillRect(winX - 2, winY - 2, 54, 44);
+
+            // Window (shows water/sky)
+            this.ctx.fillStyle = '#87ceeb';
+            this.ctx.fillRect(winX, winY, 50, 40);
+
+            // Water through window
+            this.ctx.fillStyle = '#4169e1';
+            this.ctx.fillRect(winX, winY + 25, 50, 15);
+        }
+
+        // Benches
+        this.ctx.fillStyle = '#8b4513';
+        this.ctx.fillRect(boatX + 30, boatY + 130, 80, 25);
+        this.ctx.fillRect(boatX + boatW - 110, boatY + 130, 80, 25);
+        this.ctx.fillRect(boatX + 30, boatY + 200, 80, 25);
+        this.ctx.fillRect(boatX + boatW - 110, boatY + 200, 80, 25);
+
+        // Draw passengers (kid NPCs)
+        if (boatRide.passengers) {
+            for (const kid of boatRide.passengers) {
+                if (kid.boatX && kid.boatY) {
+                    const kidX = boatX + kid.boatX - 16;
+                    const kidY = boatY + kid.boatY - 16;
+                    this.drawDumplingAt(kid, kidX, kidY, this.scale);
+                }
+            }
+        }
+
+        // Draw player
+        if (player && playerPos) {
+            const pX = boatX + playerPos.x - 16;
+            const pY = boatY + playerPos.y - 16;
+            this.drawDumplingAt(player, pX, pY, this.scale, equippedItems);
+        }
+
+        // Progress bar at top
+        this.drawBoatProgress(boatRide);
+
+        // Phase message
+        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        this.ctx.beginPath();
+        this.ctx.roundRect(this.viewWidth / 2 - 120, this.viewHeight - 50, 240, 35, 12);
+        this.ctx.fill();
+
+        this.ctx.fillStyle = '#fff';
+        this.ctx.font = '14px "M PLUS Rounded 1c", sans-serif';
+        this.ctx.textAlign = 'center';
+
+        let phaseMessage = 'Sailing to School Island...';
+        if (boatRide.phase === 'boarding') {
+            phaseMessage = 'All aboard! Setting sail...';
+        } else if (boatRide.phase === 'arriving') {
+            phaseMessage = 'Arriving at destination!';
+        }
+        this.ctx.fillText(phaseMessage, this.viewWidth / 2, this.viewHeight - 28);
+        this.ctx.textAlign = 'left';
+    }
+
+    drawBoatProgress(boatRide) {
+        const barWidth = 300;
+        const barHeight = 24;
+        const x = (this.viewWidth - barWidth) / 2;
+        const y = 20;
+
+        // Background
+        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        this.ctx.beginPath();
+        this.ctx.roundRect(x - 10, y - 5, barWidth + 20, barHeight + 30, 12);
+        this.ctx.fill();
+
+        // Progress bar background
+        this.ctx.fillStyle = '#444';
+        this.ctx.beginPath();
+        this.ctx.roundRect(x, y + 20, barWidth, barHeight, 12);
+        this.ctx.fill();
+
+        // Progress fill
+        const progress = Math.min(1, boatRide.timer / boatRide.duration);
+        this.ctx.fillStyle = '#4caf50';
+        this.ctx.beginPath();
+        this.ctx.roundRect(x, y + 20, barWidth * progress, barHeight, 12);
+        this.ctx.fill();
+
+        // Time remaining
+        const remaining = Math.max(0, boatRide.duration - boatRide.timer);
+        const mins = Math.floor(remaining / 60);
+        const secs = Math.floor(remaining % 60);
+        const timeStr = `${mins}:${secs.toString().padStart(2, '0')}`;
+
+        this.ctx.fillStyle = '#fff';
+        this.ctx.font = 'bold 14px "M PLUS Rounded 1c", sans-serif';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(`🚢 ${timeStr} remaining`, this.viewWidth / 2, y + 14);
+        this.ctx.textAlign = 'left';
+    }
+
+    // Helper to draw dumpling at specific screen position
+    drawDumplingAt(dumpling, x, y, scale, equippedItems = null) {
+        const s = scale;
+
+        // Shadow
+        this.ctx.fillStyle = this.colors.shadow;
+        this.ctx.beginPath();
+        this.ctx.ellipse(x + 16 * s, y + 30 * s, 12 * s, 4 * s, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Body
+        const fillColor = this.fillingColors[dumpling.filling] || this.fillingColors.pork;
+        this.ctx.fillStyle = fillColor.main;
+        this.ctx.beginPath();
+        this.ctx.ellipse(x + 16 * s, y + 16 * s, 14 * s, 12 * s, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Pleats
+        this.ctx.fillStyle = fillColor.accent;
+        for (let i = 0; i < 5; i++) {
+            const angle = (Math.PI / 6) + (i * Math.PI / 6);
+            const px = x + 16 * s + Math.cos(angle) * 10 * s;
+            const py = y + 8 * s + Math.sin(angle) * 4 * s;
+            this.ctx.beginPath();
+            this.ctx.arc(px, py, 3 * s, 0, Math.PI * 2);
+            this.ctx.fill();
+        }
+
+        // Face - simple kawaii style
+        this.ctx.fillStyle = '#333';
+        this.ctx.beginPath();
+        this.ctx.arc(x + 12 * s, y + 14 * s, 2 * s, 0, Math.PI * 2);
+        this.ctx.arc(x + 20 * s, y + 14 * s, 2 * s, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Blush
+        this.ctx.fillStyle = 'rgba(255, 150, 150, 0.5)';
+        this.ctx.beginPath();
+        this.ctx.ellipse(x + 8 * s, y + 18 * s, 3 * s, 2 * s, 0, 0, Math.PI * 2);
+        this.ctx.ellipse(x + 24 * s, y + 18 * s, 3 * s, 2 * s, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Simple smile
+        this.ctx.strokeStyle = '#333';
+        this.ctx.lineWidth = s;
+        this.ctx.beginPath();
+        this.ctx.arc(x + 16 * s, y + 16 * s, 4 * s, 0.2 * Math.PI, 0.8 * Math.PI);
+        this.ctx.stroke();
     }
 }

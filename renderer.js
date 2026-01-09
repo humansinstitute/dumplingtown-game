@@ -191,6 +191,18 @@ export class Renderer {
                 this.ctx.fillRect(x, y, size, size);
                 break;
 
+            case 'sand':
+                // Sandy beach
+                this.ctx.fillStyle = '#f4d03f';
+                this.ctx.fillRect(x, y, size, size);
+
+                // Sandy texture dots
+                if ((tileX + tileY) % 3 === 0) {
+                    this.ctx.fillStyle = '#e6c229';
+                    this.ctx.fillRect(x + 4 * s, y + 6 * s, 3 * s, 2 * s);
+                }
+                break;
+
             default:
                 // Default to grass
                 this.ctx.fillStyle = this.colors.grass;
@@ -221,6 +233,12 @@ export class Renderer {
                 break;
             case 'dock':
                 this.drawDock(x, y, s);
+                break;
+            case 'palm_tree':
+                this.drawPalmTree(x, y, s);
+                break;
+            case 'school_sign':
+                this.drawSchoolSign(x, y, s);
                 break;
         }
     }
@@ -276,6 +294,65 @@ export class Renderer {
         this.ctx.font = `${10 * s}px sans-serif`;
         this.ctx.textAlign = 'center';
         this.ctx.fillText('🚢', x + 17 * s, y + 8 * s);
+        this.ctx.textAlign = 'left';
+    }
+
+    drawPalmTree(x, y, s = 1) {
+        // Shadow
+        this.ctx.fillStyle = this.colors.shadow;
+        this.ctx.beginPath();
+        this.ctx.ellipse(x + 12 * s, y + 32 * s, 12 * s, 4 * s, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Curved trunk
+        this.ctx.fillStyle = '#8b6914';
+        this.ctx.beginPath();
+        this.ctx.moveTo(x + 10 * s, y + 28 * s);
+        this.ctx.quadraticCurveTo(x + 8 * s, y + 14 * s, x + 12 * s, y + 4 * s);
+        this.ctx.lineTo(x + 16 * s, y + 4 * s);
+        this.ctx.quadraticCurveTo(x + 16 * s, y + 14 * s, x + 14 * s, y + 28 * s);
+        this.ctx.fill();
+
+        // Palm fronds (leaves)
+        this.ctx.fillStyle = '#228b22';
+        const frondAngles = [-0.8, -0.4, 0, 0.4, 0.8];
+        for (const angle of frondAngles) {
+            this.ctx.save();
+            this.ctx.translate(x + 13 * s, y + 5 * s);
+            this.ctx.rotate(angle);
+            this.ctx.beginPath();
+            this.ctx.ellipse(0, -10 * s, 4 * s, 12 * s, 0, 0, Math.PI * 2);
+            this.ctx.fill();
+            this.ctx.restore();
+        }
+
+        // Coconuts
+        this.ctx.fillStyle = '#8b4513';
+        this.ctx.beginPath();
+        this.ctx.arc(x + 10 * s, y + 6 * s, 2 * s, 0, Math.PI * 2);
+        this.ctx.arc(x + 15 * s, y + 7 * s, 2 * s, 0, Math.PI * 2);
+        this.ctx.fill();
+    }
+
+    drawSchoolSign(x, y, s = 1) {
+        // Sign posts
+        this.ctx.fillStyle = '#654321';
+        this.ctx.fillRect(x + 8 * s, y + 20 * s, 4 * s, 20 * s);
+        this.ctx.fillRect(x + 48 * s, y + 20 * s, 4 * s, 20 * s);
+
+        // Sign board
+        this.ctx.fillStyle = '#deb887';
+        this.ctx.fillRect(x, y, 60 * s, 24 * s);
+        this.ctx.strokeStyle = '#8b4513';
+        this.ctx.lineWidth = 2 * s;
+        this.ctx.strokeRect(x, y, 60 * s, 24 * s);
+
+        // Text
+        this.ctx.fillStyle = '#4a3728';
+        this.ctx.font = `bold ${8 * s}px "M PLUS Rounded 1c", sans-serif`;
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText('DUMPLING', x + 30 * s, y + 10 * s);
+        this.ctx.fillText('ACADEMY', x + 30 * s, y + 20 * s);
         this.ctx.textAlign = 'left';
     }
 
@@ -785,6 +862,12 @@ export class Renderer {
     }
 
     drawInterior(building, playerPos, npcs, player, equippedItems = null, homeData = {}) {
+        // Check if we're in a school room
+        if (homeData.schoolRoom) {
+            this.drawSchoolRoom(homeData.schoolRoom, homeData.schoolRoomDoors, playerPos, npcs, player, equippedItems);
+            return;
+        }
+
         const isPlayerHome = building.buildingType === 'playerHome';
         const filling = building.fillingData;
 
@@ -1132,6 +1215,260 @@ export class Renderer {
         this.ctx.moveTo(x - bedW / 2 + 10, y + 32);
         this.ctx.lineTo(x + bedW / 2 - 10, y + 32);
         this.ctx.stroke();
+    }
+
+    // Draw school room (hallway or classroom)
+    drawSchoolRoom(roomName, doors, playerPos, npcs, player, equippedItems) {
+        const margin = 40;
+        const roomX = margin;
+        const roomY = margin + 20;
+        const roomW = this.viewWidth - margin * 2;
+        const roomH = this.viewHeight - margin * 2 - 40;
+
+        // Outer background
+        this.ctx.fillStyle = '#2a3a4a';
+        this.ctx.fillRect(0, 0, this.viewWidth, this.viewHeight);
+
+        // Floor - school linoleum
+        this.ctx.fillStyle = '#e8e0d0';
+        this.ctx.fillRect(roomX, roomY, roomW, roomH);
+
+        // Floor tiles pattern
+        this.ctx.strokeStyle = '#d0c8b8';
+        this.ctx.lineWidth = 1;
+        const tileSize = 40;
+        for (let x2 = roomX; x2 <= roomX + roomW; x2 += tileSize) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(x2, roomY);
+            this.ctx.lineTo(x2, roomY + roomH);
+            this.ctx.stroke();
+        }
+        for (let y2 = roomY; y2 <= roomY + roomH; y2 += tileSize) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(roomX, y2);
+            this.ctx.lineTo(roomX + roomW, y2);
+            this.ctx.stroke();
+        }
+
+        // Wall
+        const wallHeight = 80;
+        this.ctx.fillStyle = '#f5f0e8';
+        this.ctx.fillRect(roomX, roomY, roomW, wallHeight);
+
+        // Wall trim
+        this.ctx.fillStyle = '#8b7355';
+        this.ctx.fillRect(roomX, roomY, roomW, 6);
+        this.ctx.fillRect(roomX, roomY + wallHeight - 4, roomW, 4);
+
+        // Room-specific decorations
+        if (roomName === 'hallway') {
+            this.drawHallwayDecorations(roomX, roomY, roomW, wallHeight);
+        } else {
+            this.drawClassroomDecorations(roomName, roomX, roomY, roomW, roomH, wallHeight);
+        }
+
+        // Draw doors and check proximity
+        let nearbyDoor = null;
+        for (const door of doors) {
+            const dx = Math.abs(playerPos.x - door.x);
+            const dy = Math.abs(playerPos.y - door.y);
+            const isNear = dx < 35 && dy < 35;
+            this.drawSchoolDoor(door.x, door.y, door.label, isNear);
+            if (isNear) nearbyDoor = door;
+        }
+
+        // Draw NPCs (teachers)
+        for (const npc of npcs) {
+            this.drawInteriorDumpling(npc, npc.x, npc.y);
+        }
+
+        // Draw player
+        if (player) {
+            const tempEntity = {
+                fillingData: player.fillingData,
+                bounceOffset: player.bounceOffset,
+                animFrame: player.animFrame
+            };
+            this.drawInteriorDumpling(tempEntity, playerPos.x, playerPos.y, equippedItems);
+        }
+
+        // Room name header
+        this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        this.ctx.fillRect(this.viewWidth / 2 - 100, 10, 200, 30);
+        this.ctx.fillStyle = '#fff';
+        this.ctx.font = 'bold 16px sans-serif';
+        this.ctx.textAlign = 'center';
+        const roomTitle = this.getSchoolRoomTitle(roomName);
+        this.ctx.fillText(roomTitle, this.viewWidth / 2, 30);
+        this.ctx.textAlign = 'left';
+
+        // Show "Press E" hint if near a door
+        if (nearbyDoor) {
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            this.ctx.fillRect(this.viewWidth / 2 - 80, this.viewHeight - 50, 160, 35);
+            this.ctx.fillStyle = '#fff';
+            this.ctx.font = '14px sans-serif';
+            this.ctx.textAlign = 'center';
+            this.ctx.fillText(`Press E: ${nearbyDoor.label}`, this.viewWidth / 2, this.viewHeight - 28);
+            this.ctx.textAlign = 'left';
+        }
+    }
+
+    getSchoolRoomTitle(roomName) {
+        const titles = {
+            hallway: 'Main Hallway',
+            art: 'Art Room',
+            music: 'Music Room',
+            science: 'Science Lab',
+            japanese: 'Japanese Class',
+            gym: 'Gymnasium'
+        };
+        return titles[roomName] || roomName;
+    }
+
+    drawHallwayDecorations(roomX, roomY, roomW, wallHeight) {
+        // Lockers on left wall
+        this.ctx.fillStyle = '#4a90d9';
+        for (let i = 0; i < 4; i++) {
+            const lx = roomX + 20 + i * 35;
+            const ly = roomY + wallHeight + 10;
+            this.ctx.fillRect(lx, ly, 30, 60);
+            // Locker vent lines
+            this.ctx.strokeStyle = '#3a70b9';
+            this.ctx.lineWidth = 1;
+            for (let j = 0; j < 3; j++) {
+                this.ctx.beginPath();
+                this.ctx.moveTo(lx + 5, ly + 10 + j * 8);
+                this.ctx.lineTo(lx + 25, ly + 10 + j * 8);
+                this.ctx.stroke();
+            }
+        }
+
+        // Bulletin board on wall
+        this.ctx.fillStyle = '#8b4513';
+        this.ctx.fillRect(roomX + 180, roomY + 15, 80, 50);
+        this.ctx.fillStyle = '#d2691e';
+        this.ctx.fillRect(roomX + 185, roomY + 20, 70, 40);
+        // Pinned papers
+        this.ctx.fillStyle = '#fff';
+        this.ctx.fillRect(roomX + 190, roomY + 25, 25, 30);
+        this.ctx.fillRect(roomX + 220, roomY + 28, 25, 25);
+
+        // Clock on right side of wall
+        this.ctx.fillStyle = '#fff';
+        this.ctx.beginPath();
+        this.ctx.arc(roomX + roomW - 50, roomY + 40, 20, 0, Math.PI * 2);
+        this.ctx.fill();
+        this.ctx.strokeStyle = '#333';
+        this.ctx.lineWidth = 2;
+        this.ctx.stroke();
+        // Clock hands
+        this.ctx.beginPath();
+        this.ctx.moveTo(roomX + roomW - 50, roomY + 40);
+        this.ctx.lineTo(roomX + roomW - 50, roomY + 28);
+        this.ctx.moveTo(roomX + roomW - 50, roomY + 40);
+        this.ctx.lineTo(roomX + roomW - 40, roomY + 40);
+        this.ctx.stroke();
+    }
+
+    drawClassroomDecorations(roomName, roomX, roomY, roomW, roomH, wallHeight) {
+        // Desks (2 rows of 3)
+        this.ctx.fillStyle = '#b8860b';
+        for (let row = 0; row < 2; row++) {
+            for (let col = 0; col < 3; col++) {
+                const dx = roomX + 80 + col * 90;
+                const dy = roomY + wallHeight + 40 + row * 50;
+                this.ctx.fillRect(dx, dy, 60, 35);
+                // Chair
+                this.ctx.fillStyle = '#8b4513';
+                this.ctx.fillRect(dx + 20, dy + 38, 25, 15);
+                this.ctx.fillStyle = '#b8860b';
+            }
+        }
+
+        // Subject-specific decorations on wall
+        switch (roomName) {
+            case 'art':
+                // Easels and paintings
+                this.ctx.fillStyle = '#654321';
+                this.ctx.fillRect(roomX + roomW - 100, roomY + 20, 60, 50);
+                this.ctx.fillStyle = '#ff6b6b';
+                this.ctx.fillRect(roomX + roomW - 95, roomY + 25, 50, 40);
+                break;
+            case 'music':
+                // Piano keys
+                this.ctx.fillStyle = '#333';
+                this.ctx.fillRect(roomX + roomW - 120, roomY + wallHeight + 20, 80, 50);
+                this.ctx.fillStyle = '#fff';
+                for (let i = 0; i < 7; i++) {
+                    this.ctx.fillRect(roomX + roomW - 115 + i * 10, roomY + wallHeight + 25, 8, 40);
+                }
+                break;
+            case 'science':
+                // Beakers on shelf
+                this.ctx.fillStyle = '#8b4513';
+                this.ctx.fillRect(roomX + roomW - 100, roomY + 25, 70, 10);
+                this.ctx.fillStyle = '#87ceeb';
+                this.ctx.beginPath();
+                this.ctx.moveTo(roomX + roomW - 90, roomY + 25);
+                this.ctx.lineTo(roomX + roomW - 80, roomY + 55);
+                this.ctx.lineTo(roomX + roomW - 70, roomY + 25);
+                this.ctx.closePath();
+                this.ctx.fill();
+                break;
+            case 'japanese':
+                // Kanji scroll
+                this.ctx.fillStyle = '#fff5e6';
+                this.ctx.fillRect(roomX + roomW - 80, roomY + 15, 50, 60);
+                this.ctx.fillStyle = '#333';
+                this.ctx.font = 'bold 24px serif';
+                this.ctx.fillText('餃', roomX + roomW - 65, roomY + 55);
+                break;
+            case 'gym':
+                // Basketball hoop
+                this.ctx.strokeStyle = '#ff6600';
+                this.ctx.lineWidth = 3;
+                this.ctx.beginPath();
+                this.ctx.arc(roomX + roomW - 60, roomY + 50, 20, 0, Math.PI);
+                this.ctx.stroke();
+                // Backboard
+                this.ctx.fillStyle = '#fff';
+                this.ctx.fillRect(roomX + roomW - 85, roomY + 20, 50, 30);
+                break;
+        }
+    }
+
+    drawSchoolDoor(x, y, label, isNear = false) {
+        // Highlight glow when player is near
+        if (isNear) {
+            this.ctx.fillStyle = 'rgba(255, 215, 0, 0.3)';
+            this.ctx.fillRect(x - 30, y - 35, 60, 70);
+        }
+
+        // Door frame
+        this.ctx.fillStyle = '#5d4037';
+        this.ctx.fillRect(x - 25, y - 30, 50, 60);
+
+        // Door
+        this.ctx.fillStyle = isNear ? '#a08070' : '#8d6e63';
+        this.ctx.fillRect(x - 22, y - 27, 44, 54);
+
+        // Door window
+        this.ctx.fillStyle = '#87ceeb';
+        this.ctx.fillRect(x - 15, y - 22, 30, 20);
+
+        // Door handle
+        this.ctx.fillStyle = '#ffd700';
+        this.ctx.beginPath();
+        this.ctx.arc(x + 15, y + 5, 4, 0, Math.PI * 2);
+        this.ctx.fill();
+
+        // Label below door
+        this.ctx.fillStyle = isNear ? '#000' : '#333';
+        this.ctx.font = isNear ? 'bold 11px sans-serif' : '10px sans-serif';
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(label, x, y + 40);
+        this.ctx.textAlign = 'left';
     }
 
     drawInteriorDumpling(entity, x, y, equippedItems = null) {

@@ -10,6 +10,7 @@ import * as MiniGames from './minigames.js';
 import { GameTime } from './schedule.js';
 import { createKidNpcData, createKidNpcs } from './kidNpcs.js';
 import * as Boat from './boat.js';
+import { createSchoolIsland, SchoolRooms } from './school.js';
 
 export const GameState = {
     LOADING: 'loading',
@@ -39,6 +40,8 @@ export class Game {
         this.state = GameState.START_SCREEN;
         this.player = null;
         this.world = new World();
+        this.villageWorld = this.world; // Keep reference to village
+        this.schoolWorld = createSchoolIsland(); // Create school island
         this.npcs = [];
         this.kidNpcs = []; // Kid NPCs for school
         this.boatRide = Boat.createBoatRideState();
@@ -74,6 +77,10 @@ export class Game {
         this.currentBuilding = null;
         this.interiorNpcs = [];
         this.playerInteriorPos = { x: 0, y: 0 };
+
+        // School room navigation
+        this.currentSchoolRoom = null; // 'hallway', 'art', 'music', 'science', 'japanese', 'gym'
+        this.schoolRoomDoors = [];     // Door positions in current room
 
         // Shop state
         this.shopItems = [];
@@ -872,7 +879,10 @@ export class Game {
                     isPlacingItem: this.isPlacingItem,
                     placementCursor: this.placementCursor,
                     placingItem: this.isPlacingItem ? this.playerInventory[this.placingItemIndex] : null,
-                    sleepMessage: this.sleepMessage
+                    sleepMessage: this.sleepMessage,
+                    // School room data
+                    schoolRoom: this.currentSchoolRoom,
+                    schoolRoomDoors: this.schoolRoomDoors
                 }
             );
 
@@ -956,7 +966,7 @@ export class Game {
         }
 
         if (this.state === GameState.INSIDE_BUILDING) {
-            // Check for interior NPC interaction or exit
+            // Check for interior NPC interaction
             if (this.interiorNpcs.length > 0) {
                 for (const npc of this.interiorNpcs) {
                     const dx = Math.abs(this.playerInteriorPos.x - npc.x);
@@ -969,7 +979,18 @@ export class Game {
                     }
                 }
             }
-            // Check if near door to exit (bottom center of room)
+
+            // Check for school door interaction
+            if (this.currentSchoolRoom) {
+                const nearbyDoor = this.getNearbySchoolDoor();
+                if (nearbyDoor) {
+                    this.handleSchoolDoor(nearbyDoor);
+                    return;
+                }
+                return; // Don't use normal exit in school rooms
+            }
+
+            // Check if near door to exit (bottom center of room) - for normal buildings
             const doorCenterX = this.viewWidth / 2;
             const margin = 40;
             const roomY = margin + 20;
@@ -1029,8 +1050,13 @@ export class Game {
                 return;
             }
             if (interaction.type === 'dock') {
-                // Start boat ride to school island
+                // Start boat ride to school island (from village)
                 Boat.startBoatRide(this, Boat.BoatDestination.SCHOOL_ISLAND);
+                return;
+            }
+            if (interaction.type === 'dock_return') {
+                // Start boat ride back to village (from school island)
+                Boat.startBoatRide(this, Boat.BoatDestination.VILLAGE);
                 return;
             }
             this.showNotification(interaction.message);
@@ -1055,6 +1081,9 @@ export class Game {
             this.state = GameState.SHOPPING;
             this.shopItems = house.interior.items;
             this.selectedShopItem = 0;
+        } else if (house.buildingType === 'school') {
+            // Enter school - start in hallway
+            this.enterSchoolRoom('hallway');
         } else if (house.buildingType === 'playerHome') {
             this.state = GameState.INSIDE_BUILDING;
             this.interiorNpcs = [];
@@ -1082,6 +1111,67 @@ export class Game {
                     this.interiorNpcs.push(homeNpc);
                 }
             }
+        }
+    }
+
+    // Enter a specific room in the school
+    enterSchoolRoom(roomName) {
+        const room = SchoolRooms[roomName];
+        if (!room) return;
+
+        this.currentSchoolRoom = roomName;
+        this.schoolRoomDoors = room.doors || [];
+        this.state = GameState.INSIDE_BUILDING;
+        this.interiorNpcs = [];
+
+        // Position player at entrance (bottom center for hallway, near door for classrooms)
+        if (roomName === 'hallway') {
+            this.playerInteriorPos = { x: this.viewWidth / 2, y: 260 };
+        } else {
+            this.playerInteriorPos = { x: 80, y: 230 };
+        }
+
+        // Create teacher NPC if room has one
+        if (room.teacher) {
+            const teacher = room.teacher;
+            const teacherNpc = new NPC(
+                this.viewWidth / 2,
+                140,
+                teacher.filling,
+                teacher.name,
+                teacher.dialogue
+            );
+            this.interiorNpcs.push(teacherNpc);
+        }
+    }
+
+    // Check if player is near a school door
+    getNearbySchoolDoor() {
+        if (!this.currentSchoolRoom || !this.schoolRoomDoors.length) return null;
+
+        for (const door of this.schoolRoomDoors) {
+            const dx = Math.abs(this.playerInteriorPos.x - door.x);
+            const dy = Math.abs(this.playerInteriorPos.y - door.y);
+            if (dx < 35 && dy < 35) {
+                return door;
+            }
+        }
+        return null;
+    }
+
+    // Handle school door interaction
+    handleSchoolDoor(door) {
+        if (door.to === 'exit') {
+            // Leave the school
+            this.exitBuilding();
+            this.currentSchoolRoom = null;
+            this.schoolRoomDoors = [];
+        } else if (door.to === 'hallway') {
+            // Return to hallway from classroom
+            this.enterSchoolRoom('hallway');
+        } else {
+            // Enter classroom
+            this.enterSchoolRoom(door.to);
         }
     }
 
@@ -1192,6 +1282,9 @@ export class Game {
         this.currentBuilding = null;
         this.interiorNpcs = [];
         this.shopItems = [];
+        // Clear school room state
+        this.currentSchoolRoom = null;
+        this.schoolRoomDoors = [];
     }
 
     buySelectedItem() {
@@ -1642,7 +1735,12 @@ export class Game {
                     break;
                 case 'escape':
                 case 'q':
-                    this.exitBuilding();
+                    // Handle school room navigation - go back to hallway first
+                    if (this.currentSchoolRoom && this.currentSchoolRoom !== 'hallway') {
+                        this.enterSchoolRoom('hallway');
+                    } else {
+                        this.exitBuilding();
+                    }
                     e.preventDefault();
                     break;
             }

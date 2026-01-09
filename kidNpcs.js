@@ -224,3 +224,39 @@ export function moveAllKidsToLocation(kids, location) {
         kid.currentLocation = location;
     });
 }
+
+// Update kid locations based on game time and schedule
+export function updateKidLocations(kids, gameTime, getKidLocationFn) {
+    const targetLocation = getKidLocationFn(gameTime);
+
+    for (const kid of kids) {
+        // Map schedule locations to KidLocation
+        switch (targetLocation) {
+            case 'village':
+                kid.currentLocation = KidLocation.VILLAGE;
+                break;
+            case 'classroom':
+                kid.currentLocation = KidLocation.CLASSROOM;
+                // Store which classroom based on kid's favorite subject or current class
+                kid.currentClassroom = gameTime.getCurrentSubject?.() || kid.favoriteSubject;
+                break;
+            case 'schoolyard':
+                // During breaks, kids are at school but in hallway/outside
+                kid.currentLocation = KidLocation.SCHOOL;
+                break;
+            default:
+                kid.currentLocation = KidLocation.VILLAGE;
+        }
+    }
+}
+
+// Get the classroom a kid should be in based on their favorite subject and current period
+export function getKidClassroom(kid, gameTime) {
+    // During class periods, all kids attend the same class
+    const currentSubject = gameTime.getCurrentSubject?.();
+    if (currentSubject) {
+        return currentSubject;
+    }
+    // Outside class, kids hang out near their favorite subject room
+    return kid.favoriteSubject;
+}

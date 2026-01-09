@@ -7,8 +7,8 @@ import { Renderer } from './renderer.js';
 import { Player, NPC } from './entities.js';
 import { World } from './world.js';
 import * as MiniGames from './minigames.js';
-import { GameTime } from './schedule.js';
-import { createKidNpcData, createKidNpcs } from './kidNpcs.js';
+import { GameTime, getKidLocation } from './schedule.js';
+import { createKidNpcData, createKidNpcs, updateKidLocations, KidLocation } from './kidNpcs.js';
 import * as Boat from './boat.js';
 import { createSchoolIsland, SchoolRooms } from './school.js';
 
@@ -653,6 +653,9 @@ export class Game {
             this.state === GameState.INSIDE_BUILDING ||
             this.state === GameState.MINIGAME_TREASURE) {
             this.gameTime.update(deltaTime);
+
+            // Update kid NPC locations based on time/schedule
+            updateKidLocations(this.kidNpcs, this.gameTime, getKidLocation);
         }
 
         if (this.state === GameState.DIALOGUE ||
@@ -794,9 +797,30 @@ export class Game {
         }
 
         // Update NPCs (pass world for collision checking)
+        // Only update NPCs that are at the current location
         for (const npc of this.npcs) {
-            npc.update(deltaTime, this.world);
+            if (this.shouldNpcBeVisible(npc)) {
+                npc.update(deltaTime, this.world);
+            }
         }
+    }
+
+    // Check if an NPC should be visible at the current location
+    shouldNpcBeVisible(npc) {
+        // Kid NPCs have location-based visibility
+        if (npc.isKid) {
+            // In village map, show kids who are in village
+            if (this.currentMap === 'village') {
+                return npc.currentLocation === KidLocation.VILLAGE;
+            }
+            // At school island outside, show kids in SCHOOL location (break time)
+            if (this.currentMap === 'school_island') {
+                return npc.currentLocation === KidLocation.SCHOOL;
+            }
+            return false;
+        }
+        // Regular NPCs are always visible in village
+        return this.currentMap === 'village';
     }
 
     updateCamera() {
@@ -837,7 +861,7 @@ export class Game {
             this.renderer.clear();
             this.renderer.drawWorld(this.world, this.camera);
             for (const npc of this.npcs) {
-                if (!npc.isIndoors) {
+                if (!npc.isIndoors && this.shouldNpcBeVisible(npc)) {
                     this.renderer.drawDumpling(npc, this.camera);
                 }
             }
@@ -922,9 +946,9 @@ export class Game {
         this.renderer.clear();
         this.renderer.drawWorld(this.world, this.camera);
 
-        // Draw NPCs (only those who are outdoors)
+        // Draw NPCs (only those who are outdoors and at current location)
         for (const npc of this.npcs) {
-            if (!npc.isIndoors) {
+            if (!npc.isIndoors && this.shouldNpcBeVisible(npc)) {
                 this.renderer.drawDumpling(npc, this.camera);
             }
         }
@@ -1142,6 +1166,49 @@ export class Game {
                 teacher.dialogue
             );
             this.interiorNpcs.push(teacherNpc);
+        }
+
+        // Add kid NPCs to classroom during school hours
+        if (roomName !== 'hallway' && room.subject) {
+            const currentSubject = this.gameTime.getCurrentSubject?.();
+            // Kids are in classroom during their class period
+            if (currentSubject === room.subject) {
+                // Add kids to the classroom at desk positions
+                const deskPositions = [
+                    { x: 100, y: 180 }, { x: 180, y: 180 }, { x: 260, y: 180 },
+                    { x: 130, y: 220 }, { x: 210, y: 220 }, { x: 290, y: 220 }
+                ];
+
+                let posIdx = 0;
+                for (const kid of this.kidNpcs) {
+                    if (kid.currentLocation === KidLocation.CLASSROOM && posIdx < deskPositions.length) {
+                        const pos = deskPositions[posIdx];
+                        const kidNpc = new NPC(pos.x, pos.y, kid.filling, kid.name, kid.dialogue);
+                        kidNpc.isKid = true;
+                        this.interiorNpcs.push(kidNpc);
+                        posIdx++;
+                    }
+                }
+            }
+        }
+
+        // Add kids to hallway during breaks
+        if (roomName === 'hallway' && this.gameTime.isBreakTime?.()) {
+            const hallwayPositions = [
+                { x: 120, y: 180 }, { x: 200, y: 200 }, { x: 280, y: 180 },
+                { x: 150, y: 220 }, { x: 230, y: 210 }, { x: 310, y: 220 }
+            ];
+
+            let posIdx = 0;
+            for (const kid of this.kidNpcs) {
+                if (kid.currentLocation === KidLocation.SCHOOL && posIdx < hallwayPositions.length) {
+                    const pos = hallwayPositions[posIdx];
+                    const kidNpc = new NPC(pos.x, pos.y, kid.filling, kid.name, kid.dialogue);
+                    kidNpc.isKid = true;
+                    this.interiorNpcs.push(kidNpc);
+                    posIdx++;
+                }
+            }
         }
     }
 

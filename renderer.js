@@ -717,6 +717,35 @@ export class Renderer {
         this.ctx.textAlign = 'left';
     }
 
+    drawTimeHUD(displayTime, periodName, dayNumber) {
+        const x = 20;
+        const y = 70;
+
+        // Background
+        this.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        this.ctx.beginPath();
+        this.ctx.roundRect(x, y, 130, 50, 12);
+        this.ctx.fill();
+
+        // Clock icon and time
+        this.ctx.fillStyle = '#5d4037';
+        this.ctx.font = 'bold 18px "M PLUS Rounded 1c", sans-serif';
+        this.ctx.textAlign = 'left';
+        this.ctx.fillText(`\u{1F551} ${displayTime}`, x + 10, y + 22);
+
+        // Day and period info
+        this.ctx.fillStyle = '#888';
+        this.ctx.font = '12px "M PLUS Rounded 1c", sans-serif';
+        this.ctx.fillText(`Day ${dayNumber}`, x + 10, y + 40);
+
+        // Period name (smaller, right aligned)
+        this.ctx.fillStyle = '#666';
+        this.ctx.font = '10px "M PLUS Rounded 1c", sans-serif';
+        this.ctx.textAlign = 'right';
+        this.ctx.fillText(periodName, x + 120, y + 40);
+        this.ctx.textAlign = 'left';
+    }
+
     drawInterior(building, playerPos, npcs, player, equippedItems = null, homeData = {}) {
         const isPlayerHome = building.buildingType === 'playerHome';
         const filling = building.fillingData;

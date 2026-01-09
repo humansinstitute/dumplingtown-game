@@ -7,6 +7,7 @@ import { Renderer } from './renderer.js';
 import { Player, NPC } from './entities.js';
 import { World } from './world.js';
 import * as MiniGames from './minigames.js';
+import { GameTime } from './schedule.js';
 
 export const GameState = {
     LOADING: 'loading',
@@ -102,6 +103,9 @@ export class Game {
 
         // Mini-game states (initialized from minigames.js)
         this.miniGame = MiniGames.createMiniGameState();
+
+        // Game time system (for school schedule)
+        this.gameTime = new GameTime();
 
         // Animation
         this.lastTime = 0;
@@ -448,7 +452,8 @@ export class Game {
             playerInventory: this.playerInventory,
             equippedItems: this.equippedItems,
             homeDecorations: this.homeDecorations,
-            activeQuests: this.activeQuests
+            activeQuests: this.activeQuests,
+            gameTime: this.gameTime.toJSON()
         };
 
         try {
@@ -480,6 +485,9 @@ export class Game {
             }
             if (saveData.activeQuests) {
                 this.activeQuests = saveData.activeQuests;
+            }
+            if (saveData.gameTime) {
+                this.gameTime.fromJSON(saveData.gameTime);
             }
 
             console.log('Game loaded from save');
@@ -616,6 +624,13 @@ export class Game {
     }
 
     update(deltaTime) {
+        // Update game time (always advances unless paused)
+        if (this.state === GameState.PLAYING ||
+            this.state === GameState.INSIDE_BUILDING ||
+            this.state === GameState.MINIGAME_TREASURE) {
+            this.gameTime.update(deltaTime);
+        }
+
         if (this.state === GameState.DIALOGUE ||
             this.state === GameState.SHOPPING ||
             this.state === GameState.INVENTORY) {
@@ -800,6 +815,11 @@ export class Game {
                 this.renderer.drawDumpling(this.player, this.camera, this.equippedItems);
             }
             this.renderer.drawCoinsHUD(this.playerCoins, this.rewardMessage);
+            this.renderer.drawTimeHUD(
+                this.gameTime.getDisplayTime(),
+                this.gameTime.getPeriodName(),
+                this.gameTime.dayNumber
+            );
             this.renderer.drawTreasureHunt(this.miniGame.treasure);
             return;
         }
@@ -870,8 +890,13 @@ export class Game {
             this.renderer.drawDumpling(this.player, this.camera, this.equippedItems);
         }
 
-        // Draw coins HUD
+        // Draw HUD elements
         this.renderer.drawCoinsHUD(this.playerCoins, this.rewardMessage);
+        this.renderer.drawTimeHUD(
+            this.gameTime.getDisplayTime(),
+            this.gameTime.getPeriodName(),
+            this.gameTime.dayNumber
+        );
 
         // Draw dialogue if active
         if (this.state === GameState.DIALOGUE && this.currentDialogue) {
@@ -1042,9 +1067,16 @@ export class Game {
     // Sleep in bed
     goToSleep() {
         if (!this.isNearBed()) return;
-        // Show sleep message and maybe restore something later
-        this.sleepMessage = "Zzz... You had a nice rest!";
+
+        // Advance time to morning
+        this.gameTime.sleepUntilMorning();
+
+        // Show sleep message with new day info
+        this.sleepMessage = `Zzz... Good morning! Day ${this.gameTime.dayNumber}`;
         this.sleepMessageTimer = 2;
+
+        // Save game after sleeping
+        this.saveGame();
     }
 
     // Start placing an item

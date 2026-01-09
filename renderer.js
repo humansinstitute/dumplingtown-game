@@ -2543,15 +2543,16 @@ export class Renderer {
         this.ctx.ellipse(x + 16 * s, y + 30 * s, 12 * s, 4 * s, 0, 0, Math.PI * 2);
         this.ctx.fill();
 
-        // Body
-        const fillColor = this.fillingColors[dumpling.filling] || this.fillingColors.pork;
-        this.ctx.fillStyle = fillColor.main;
+        // Body - use fillingData like drawDumpling does
+        const filling = dumpling.fillingData;
+        if (!filling) return; // Skip if no filling data
+        this.ctx.fillStyle = filling.main;
         this.ctx.beginPath();
         this.ctx.ellipse(x + 16 * s, y + 16 * s, 14 * s, 12 * s, 0, 0, Math.PI * 2);
         this.ctx.fill();
 
         // Pleats
-        this.ctx.fillStyle = fillColor.accent;
+        this.ctx.fillStyle = filling.accent;
         for (let i = 0; i < 5; i++) {
             const angle = (Math.PI / 6) + (i * Math.PI / 6);
             const px = x + 16 * s + Math.cos(angle) * 10 * s;

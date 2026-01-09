@@ -3,6 +3,8 @@
 // Handles boat rides between village and school island
 // ============================================
 
+import { GameState } from './game.js';
+
 // Boat ride duration in seconds
 export const BOAT_RIDE_DURATION = 60;
 
@@ -80,9 +82,7 @@ export function startBoatRide(game, destination) {
     positionPassengers(game.boatRide);
 
     // Set game state
-    game.state = game.constructor.GameState ?
-        game.constructor.GameState.BOAT_RIDE :
-        'boat_ride';
+    game.state = GameState.BOAT_RIDE;
 }
 
 // Position passengers on boat benches
@@ -177,7 +177,6 @@ function arriveAtDestination(game) {
     }
 
     // Return to playing state
-    const GameState = game.constructor.GameState || { PLAYING: 'playing' };
     game.state = GameState.PLAYING;
 
     // Update camera immediately

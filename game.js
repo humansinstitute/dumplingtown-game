@@ -32,10 +32,11 @@ export const GameState = {
 };
 
 export class Game {
-    constructor(canvas) {
+    constructor(canvas, api = null) {
         this.canvas = canvas;
         this.ctx = canvas.getContext('2d');
         this.renderer = new Renderer(canvas, this.ctx);
+        this.api = api; // GameAPI instance (optional, for server backup)
 
         this.state = GameState.START_SCREEN;
         this.player = null;
@@ -485,6 +486,11 @@ export class Game {
         } catch (e) {
             console.warn('Failed to save game:', e);
         }
+
+        // Fire-and-forget server backup
+        if (this.api) {
+            this.api.pushSave(saveData).catch(() => {});
+        }
     }
 
     loadGame() {
@@ -493,32 +499,60 @@ export class Game {
             if (!saved) return false;
 
             const saveData = JSON.parse(saved);
-
-            // Load state
-            if (saveData.playerCoins !== undefined) {
-                this.playerCoins = saveData.playerCoins;
-            }
-            if (saveData.playerInventory) {
-                this.playerInventory = saveData.playerInventory;
-            }
-            if (saveData.equippedItems) {
-                this.equippedItems = saveData.equippedItems;
-            }
-            if (saveData.homeDecorations) {
-                this.homeDecorations = saveData.homeDecorations;
-            }
-            if (saveData.activeQuests) {
-                this.activeQuests = saveData.activeQuests;
-            }
-            if (saveData.gameTime) {
-                this.gameTime.fromJSON(saveData.gameTime);
-            }
+            this._applySaveData(saveData);
 
             console.log('Game loaded from save');
             return true;
         } catch (e) {
             console.warn('Failed to load game:', e);
             return false;
+        }
+    }
+
+    /**
+     * Try to load from server if it has a newer save than localStorage.
+     * Call after initial loadGame() — async, non-blocking.
+     */
+    async tryServerLoad() {
+        if (!this.api) return;
+
+        try {
+            const serverSave = await this.api.pullSave();
+            if (!serverSave) return;
+
+            const localRaw = localStorage.getItem('dumplingtown.save.v1');
+            const localSavedAt = localRaw ? JSON.parse(localRaw).savedAt ?? 0 : 0;
+            const serverSavedAt = serverSave.savedAt ?? 0;
+
+            if (serverSavedAt > localSavedAt) {
+                console.log('Server save is newer, applying...');
+                this._applySaveData(serverSave);
+                // Update localStorage with the newer server data
+                localStorage.setItem('dumplingtown.save.v1', JSON.stringify(serverSave));
+            }
+        } catch (e) {
+            console.warn('Failed to check server save:', e);
+        }
+    }
+
+    _applySaveData(saveData) {
+        if (saveData.playerCoins !== undefined) {
+            this.playerCoins = saveData.playerCoins;
+        }
+        if (saveData.playerInventory) {
+            this.playerInventory = saveData.playerInventory;
+        }
+        if (saveData.equippedItems) {
+            this.equippedItems = saveData.equippedItems;
+        }
+        if (saveData.homeDecorations) {
+            this.homeDecorations = saveData.homeDecorations;
+        }
+        if (saveData.activeQuests) {
+            this.activeQuests = saveData.activeQuests;
+        }
+        if (saveData.gameTime) {
+            this.gameTime.fromJSON(saveData.gameTime);
         }
     }
 
@@ -572,6 +606,10 @@ export class Game {
 
             // Start the game
             this.start();
+
+            // Check server for newer save (async, non-blocking)
+            this.tryServerLoad();
+
             return true;
         } catch (e) {
             console.error('Failed to load and start:', e);

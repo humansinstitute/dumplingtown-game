@@ -533,6 +533,7 @@
     <script type="module">
         import { Game } from './game.js';
         import { NostrAuth } from './nostr.js';
+        import { GameAPI } from './api.js';
 
         // Initialize game
         const canvas = document.getElementById('game-canvas');
@@ -551,9 +552,12 @@
         resizeCanvas();
         window.addEventListener('resize', resizeCanvas);
 
-        const game = new Game(canvas);
-        window.game = game;
         const nostr = new NostrAuth();
+        const api = new GameAPI(nostr);
+        api.checkServer(); // Non-blocking server detection
+
+        const game = new Game(canvas, api);
+        window.game = game;
 
         // Resize again after game is created to ensure proper sizing
         resizeCanvas();
@@ -715,7 +719,7 @@
         });
 
         // Expose for debugging
-        window.DumplingTown = { game, nostr };
+        window.DumplingTown = { game, nostr, api };
     </script>
 </body>
 </html>

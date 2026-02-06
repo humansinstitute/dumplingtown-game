@@ -607,6 +607,7 @@ export class Game {
             this.state !== GameState.INSIDE_BUILDING &&
             this.state !== GameState.SHOPPING &&
             this.state !== GameState.INVENTORY &&
+            this.state !== GameState.BOAT_RIDE &&
             this.state !== GameState.MINIGAME_RPS &&
             this.state !== GameState.MINIGAME_RHYTHM &&
             this.state !== GameState.MINIGAME_FISHING &&
@@ -1808,6 +1809,33 @@ export class Game {
                     } else {
                         this.exitBuilding();
                     }
+                    e.preventDefault();
+                    break;
+            }
+            return;
+        }
+
+        // Handle boat ride movement keys
+        if (this.state === GameState.BOAT_RIDE) {
+            switch (e.key.toLowerCase()) {
+                case 'arrowup':
+                case 'w':
+                    this.keys.up = true;
+                    e.preventDefault();
+                    break;
+                case 'arrowdown':
+                case 's':
+                    this.keys.down = true;
+                    e.preventDefault();
+                    break;
+                case 'arrowleft':
+                case 'a':
+                    this.keys.left = true;
+                    e.preventDefault();
+                    break;
+                case 'arrowright':
+                case 'd':
+                    this.keys.right = true;
                     e.preventDefault();
                     break;
             }

@@ -2563,7 +2563,7 @@ export class Renderer {
         // Body - use fillingData like drawDumpling does
         const filling = dumpling.fillingData;
         if (!filling) return; // Skip if no filling data
-        this.ctx.fillStyle = filling.main;
+        this.ctx.fillStyle = filling.color;
         this.ctx.beginPath();
         this.ctx.ellipse(x + 16 * s, y + 16 * s, 14 * s, 12 * s, 0, 0, Math.PI * 2);
         this.ctx.fill();

@@ -38,8 +38,17 @@ python -m http.server 8080
 npx serve .
 ```
 
+### Running the Server (optional)
+```bash
+cd server
+bun install
+bun run db:push    # Create/update SQLite tables
+bun run dev        # Start with hot reload on port 3001
+```
+
 ## Architecture
 
+### Client
 | File | Purpose |
 |------|---------|
 | `game.js` | Main game controller, state machine, input handling, quest system |
@@ -47,7 +56,23 @@ npx serve .
 | `entities.js` | Entity classes (Player, NPC, House, Decoration) |
 | `world.js` | Town layout, tile map, house definitions, collision detection |
 | `nostr.js` | Nostr authentication (NIP-07 extension or ephemeral keypairs) |
+| `api.js` | Server API client with NIP-98 auth, dual-write save pattern |
 | `index.html` | Entry point, fullscreen canvas, CSS styling |
+
+### Server (`server/`)
+| File | Purpose |
+|------|---------|
+| `src/index.ts` | Bun.serve() entry, routing, CORS |
+| `src/db/schema.ts` | Drizzle ORM table definitions (5 tables) |
+| `src/db/connection.ts` | bun:sqlite + WAL mode + Drizzle instance |
+| `src/auth/nip98.ts` | NIP-98 event verification middleware |
+| `src/lib/write-queue.ts` | Serial async write queue for SQLite safety |
+| `src/routes/*.ts` | REST endpoints (player, save, inventory, decorations, quests, coins, time) |
+
+### Save Pattern
+- localStorage is primary (instant, works offline)
+- Server is async backup (fire-and-forget on save, timestamp comparison on load)
+- Game works fully offline if server is unreachable
 
 ## Game States
 
@@ -117,3 +142,4 @@ Uses 2x pixel art scaling on canvas. Camera follows player with smooth scrolling
 - Uses NIP-07 browser extension if available
 - Falls back to ephemeral keypair generation
 - Player npub displayed on character select screen
+- NIP-98 (kind 27235) used for server API authentication
